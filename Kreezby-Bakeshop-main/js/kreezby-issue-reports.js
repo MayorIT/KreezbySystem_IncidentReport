@@ -50,9 +50,21 @@
             description: entry.description || '',
             notes: entry.notes || entry.steps || '',
             attachmentName: entry.attachmentName || '',
-            priority: entry.priority || 'Normal',
+            priority: entry.priority || entry.severity || 'Normal',
+            incidentTitle: entry.incidentTitle || entry.title || '',
+            detectedAt: entry.detectedAt || '',
+            affectedSystem: entry.affectedSystem || '',
+            affectedUsers: entry.affectedUsers == null ? '' : String(entry.affectedUsers),
+            detectionMethod: entry.detectionMethod || '',
+            impact: entry.impact || '',
+            responseActions: entry.responseActions || '',
+            rootCause: entry.rootCause || '',
+            recoveryActions: entry.recoveryActions || '',
+            evidenceReference: entry.evidenceReference || '',
+            lessonsLearned: entry.lessonsLearned || '',
             status: status,
-            submittedAt: entry.submittedAt || new Date().toISOString()
+            submittedAt: entry.submittedAt || new Date().toISOString(),
+            updatedAt: entry.updatedAt || entry.submittedAt || new Date().toISOString()
         };
     }
 
@@ -209,11 +221,29 @@
         rows.forEach(function (row) {
             if (row.id === id) {
                 row.status = status || row.status;
+                row.updatedAt = new Date().toISOString();
                 found = row;
             }
         });
         writeRaw(rows);
         return found ? clone(found) : null;
+    }
+
+    function update(id, changes) {
+        if (!id || !changes || typeof changes !== 'object') return null;
+        var rows = list();
+        var found = null;
+        rows.forEach(function (row, index) {
+            if (row.id !== id) return;
+            found = normalize(Object.assign({}, row, changes, {
+                id: row.id,
+                updatedAt: new Date().toISOString()
+            }));
+            rows[index] = found;
+        });
+        if (!found) return null;
+        writeRaw(rows);
+        return clone(found);
     }
 
     function inboxHref() {
@@ -240,6 +270,7 @@
         list: list,
         currentReporter: currentReporter,
         setStatus: setStatus,
+        update: update,
         formatReceived: formatReceived,
         inboxHref: inboxHref
     };

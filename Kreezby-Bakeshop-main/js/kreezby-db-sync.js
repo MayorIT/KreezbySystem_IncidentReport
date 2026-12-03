@@ -10,7 +10,7 @@
     if (window.__kzPwa || location.protocol === "file:") return;
     window.__kzPwa = true;
     var path = location.pathname.replace(/\\/g, "/");
-    var match = path.match(/^(.*?\/)(admin|head_admin|staff|retailer|customer|auth|admin_names|staff_names)\//i);
+    var match = path.match(/^(.*?\/)(admin|head_admin|staff|retailer|customer|auth|admin_names|staff_names|it_kreezby)\//i);
     var base = match ? match[1] : "/";
     function addHead() {
       var head = document.head || document.getElementsByTagName("head")[0];
