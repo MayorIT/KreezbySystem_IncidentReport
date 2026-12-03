@@ -274,7 +274,7 @@
         if (document.getElementById('kreezby-seed-portal-data-script')) return;
         var s = document.createElement('script');
         s.id = 'kreezby-seed-portal-data-script';
-        s.src = jsBase() + 'kreezby-seed-portal-data.js?v=20261004staff';
+        s.src = jsBase() + 'kreezby-seed-portal-data.js?v=20261203permanentdata';
         s.async = false;
         document.head.appendChild(s);
     }

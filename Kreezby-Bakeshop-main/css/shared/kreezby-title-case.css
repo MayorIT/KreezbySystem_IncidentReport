@@ -2,3 +2,10 @@ body,
 body * {
     text-transform: capitalize !important;
 }
+
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]),
+textarea,
+[contenteditable="true"],
+[contenteditable=""] {
+    text-transform: none !important;
+}

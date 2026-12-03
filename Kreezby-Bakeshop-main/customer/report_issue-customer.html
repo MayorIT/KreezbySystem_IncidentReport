@@ -142,10 +142,9 @@
                     </div>
                 </form>
 
-                <section class="report-success" id="customer-report-success" hidden>
-                    <span class="report-kicker">Report received</span>
-                    <h2>Thanks ? your issue is on file.</h2>
-                    <p id="customer-report-success-copy">Our support team will review your details and follow up in Help Center.</p>
+                <section class="report-success" id="customer-report-success" role="status" aria-live="polite" hidden>
+                    <h2>Issue sent successfully.</h2>
+                    <p id="customer-report-success-copy" hidden>Issue sent successfully.</p>
                     <div class="form-actions">
                         <a href="inbox-customer.html" class="btn-submit">Open Help Center</a>
                         <button type="button" class="btn-secondary" id="customer-report-another">Report another issue</button>
@@ -178,7 +177,7 @@
     </div>
 </main>
 
-<script src="../js/kreezby-issue-reports.js?v=20260924c"></script>
+<script src="../js/kreezby-issue-reports.js?v=20261203realincidents"></script>
 <script src="../js/expanding-tabs.js?v=20260925sm"></script>
 <script>
 (function () {
@@ -186,6 +185,7 @@
     var success = document.getElementById('customer-report-success');
     var statusEl = document.getElementById('customer-report-status');
     var typeSelect = document.getElementById('customer-issue-type');
+    var orderInput = document.getElementById('customer-order');
     var fileInput = document.getElementById('customer-attachment');
     var fileLabel = document.getElementById('customer-attachment-label');
     var chips = document.querySelectorAll('.report-highlight-chip');
@@ -203,6 +203,12 @@
         chips.forEach(function (chip) {
             chip.classList.toggle('is-active', chip.getAttribute('data-issue-type') === current);
         });
+        var securityTypes = window.KreezbyIssueReports && KreezbyIssueReports.securityIncidentTypes || [];
+        var isSecurityIncident = current === 'Security Incident' || securityTypes.indexOf(current) !== -1;
+        if (orderInput) {
+            orderInput.required = !isSecurityIncident;
+            orderInput.placeholder = isSecurityIncident ? 'Not required for a security incident' : 'E.g. ORD-2026-005';
+        }
     }
 
     chips.forEach(function (chip) {
@@ -226,7 +232,7 @@
     }
 
     if (form) {
-        form.addEventListener('submit', function (event) {
+        form.addEventListener('submit', async function (event) {
             event.preventDefault();
             if (!form.checkValidity()) {
                 showStatus('Please complete the required fields before submitting.', true);
@@ -234,29 +240,21 @@
                 return;
             }
 
-            var reports = [];
             try {
-                reports = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-                if (!Array.isArray(reports)) reports = [];
-            } catch (err) {
-                reports = [];
-            }
-
-            var file = fileInput && fileInput.files && fileInput.files[0];
-            var report = {
-                id: 'ISS-' + Date.now(),
-                fullName: document.getElementById('customer-name').value.trim(),
-                contact: document.getElementById('customer-contact').value.trim(),
-                orderNumber: document.getElementById('customer-order').value.trim(),
-                issueType: typeSelect.value,
-                description: document.getElementById('customer-description').value.trim(),
-                notes: document.getElementById('customer-notes').value.trim(),
-                attachmentName: file ? file.name : '',
-                submittedAt: new Date().toISOString()
-            };
-            reports.unshift(report);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
-            if (window.KreezbyIssueReports) {
+                if (!window.KreezbyIssueReports) throw new Error('The issue report service is unavailable. Refresh the page and try again.');
+                var file = fileInput && fileInput.files && fileInput.files[0];
+                var attachment = await KreezbyIssueReports.prepareAttachment(file);
+                var report = {
+                    id: 'ISS-' + Date.now(),
+                    fullName: document.getElementById('customer-name').value.trim(),
+                    contact: document.getElementById('customer-contact').value.trim(),
+                    orderNumber: document.getElementById('customer-order').value.trim(),
+                    issueType: typeSelect.value,
+                    description: document.getElementById('customer-description').value.trim(),
+                    notes: document.getElementById('customer-notes').value.trim(),
+                    attachmentName: attachment.attachmentName,
+                    submittedAt: new Date().toISOString()
+                };
                 KreezbyIssueReports.add({
                     id: report.id,
                     role: 'Customer',
@@ -267,20 +265,31 @@
                     description: report.description,
                     notes: report.notes,
                     attachmentName: report.attachmentName,
+                    attachmentDataUrl: attachment.attachmentDataUrl,
                     status: 'New',
                     submittedAt: report.submittedAt
                 });
-            }
-
-            form.hidden = true;
-            if (success) {
-                success.hidden = false;
-                var copy = document.getElementById('customer-report-success-copy');
-                if (copy) {
-                    copy.textContent = 'Report ' + report.id + ' for order ' + report.orderNumber +
-                        ' is saved. Continue in Help Center for follow-up.';
+                var reports = [];
+                try {
+                    reports = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                    if (!Array.isArray(reports)) reports = [];
+                } catch (err) {
+                    reports = [];
                 }
-                success.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                reports.unshift(report);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+
+                form.hidden = true;
+                if (success) {
+                    success.hidden = false;
+                    var copy = document.getElementById('customer-report-success-copy');
+                    if (copy) {
+                        copy.textContent = 'Issue sent successfully.';
+                    }
+                    success.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (error) {
+                showStatus(error && error.message ? error.message : 'The issue could not be sent. Please try again.', true);
             }
         });
 

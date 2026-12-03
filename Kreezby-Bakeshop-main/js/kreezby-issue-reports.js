@@ -7,9 +7,109 @@
 
     var STORAGE_KEY = 'kreezby-issue-reports-v1';
     var CUSTOMER_LEGACY_KEY = 'kreezbyCustomerIssueReports';
+    var MAX_IMAGE_SOURCE_BYTES = 12 * 1024 * 1024;
+    var MAX_IMAGE_BLOB_BYTES = 650 * 1024;
+    var MAX_IMAGE_DATA_URL_LENGTH = 900000;
+    var CYBER_EXERCISE_SEED_KEY = 'kreezby-cyber-exercise-reports-v1';
+    var SECURITY_INCIDENT_TYPES = [
+        'Malware Infection',
+        'SQL Injection Attack',
+        'Unauthorized Access',
+        'Data Leakage',
+        'DDoS Attack'
+    ];
+    var CYBER_EXERCISE_REPORTS = [
+        {
+            id: 'EXERCISE-MALWARE-001',
+            incidentTitle: 'TRAINING EXERCISE: Endpoint malware alert',
+            issueType: 'Malware Infection',
+            priority: 'High',
+            affectedSystem: 'Receiving workstation',
+            detectionMethod: 'Exercise endpoint alert',
+            description: 'TRAINING EXERCISE: A fictional endpoint alert reports a suspicious program on a receiving workstation. No malware was created, installed, or executed.',
+            impact: 'No real device, service, or business record was affected.',
+            responseActions: 'Exercise only: review the approved escalation and evidence-preservation checklist. No device isolation or file handling is performed.',
+            rootCause: 'Not applicable; no actual infection occurred.',
+            recoveryActions: 'No recovery is needed for this fictional exercise.',
+            evidenceReference: 'Synthetic alert summary only. No sample, payload, or real user data is included.',
+            lessonsLearned: 'Review how staff escalate endpoint alerts and preserve evidence safely.'
+        },
+        {
+            id: 'EXERCISE-SQLI-001',
+            incidentTitle: 'TRAINING EXERCISE: Web application firewall alert',
+            issueType: 'SQL Injection Attack',
+            priority: 'High',
+            affectedSystem: 'Order-status web application',
+            detectionMethod: 'Exercise web application firewall alert',
+            description: 'TRAINING EXERCISE: A fictional firewall alert describes repeated requests matching an injection pattern. No payload is shown, no database was queried, and no live service was tested.',
+            impact: 'No application or customer data was affected.',
+            responseActions: 'Exercise only: notify the application owner and review approved defensive logs and validation controls.',
+            rootCause: 'Not applicable; this is a fictional alert.',
+            recoveryActions: 'No recovery is needed for this exercise.',
+            evidenceReference: 'Synthetic alert summary only; no request payload or database data is included.',
+            lessonsLearned: 'Review escalation and defensive monitoring procedures.'
+        },
+        {
+            id: 'EXERCISE-ACCESS-001',
+            incidentTitle: 'TRAINING EXERCISE: Unrecognized sign-in alert',
+            issueType: 'Unauthorized Access',
+            priority: 'High',
+            affectedSystem: 'Staff account sign-in service',
+            detectionMethod: 'Exercise identity-monitoring alert',
+            description: 'TRAINING EXERCISE: A fictional identity alert reports an unexpected sign-in to a disabled test account. No real account was accessed and no credentials are included.',
+            impact: 'No employee or customer account was accessed.',
+            responseActions: 'Exercise only: rehearse the approved account-owner notification and access-review process.',
+            rootCause: 'Not applicable; no unauthorized access occurred.',
+            recoveryActions: 'No account changes are required for this exercise.',
+            evidenceReference: 'Synthetic alert summary only; no real account identifiers or credentials are included.',
+            lessonsLearned: 'Review how identity alerts are verified and escalated.'
+        },
+        {
+            id: 'EXERCISE-LEAK-001',
+            incidentTitle: 'TRAINING EXERCISE: External-sharing alert',
+            issueType: 'Data Leakage',
+            priority: 'Medium',
+            affectedSystem: 'Document-sharing service',
+            detectionMethod: 'Exercise data-protection alert',
+            description: 'TRAINING EXERCISE: A fictional data-protection alert describes an external-sharing event involving a synthetic test document. No real information was exposed.',
+            impact: 'No customer, staff, or business data was disclosed.',
+            responseActions: 'Exercise only: rehearse the approved notification and sharing-review process using fictional records.',
+            rootCause: 'Not applicable; no disclosure occurred.',
+            recoveryActions: 'No recovery is needed for this exercise.',
+            evidenceReference: 'Synthetic alert summary only; no real or sensitive data is included.',
+            lessonsLearned: 'Review data-owner escalation and external-sharing procedures.'
+        },
+        {
+            id: 'EXERCISE-DDOS-001',
+            incidentTitle: 'TRAINING EXERCISE: Service-availability alert',
+            issueType: 'DDoS Attack',
+            priority: 'High',
+            affectedSystem: 'Online ordering service',
+            detectionMethod: 'Exercise availability-monitoring alert',
+            description: 'TRAINING EXERCISE: A fictional monitoring alert describes an unusual request-volume pattern. No network traffic was generated and no production service was targeted.',
+            impact: 'No outage or customer impact occurred.',
+            responseActions: 'Exercise only: review the approved escalation and service-continuity checklist.',
+            rootCause: 'Not applicable; no attack or service disruption occurred.',
+            recoveryActions: 'No recovery is needed for this exercise.',
+            evidenceReference: 'Synthetic monitoring summary only; no traffic or live target was involved.',
+            lessonsLearned: 'Review service-availability escalation and communication procedures.'
+        }
+    ];
+    var LEGACY_TRAINING_REPORT_IDS = [
+        'SIM-TRAINING-MALWARE',
+        'SIM-TRAINING-SQLI',
+        'SIM-TRAINING-ACCESS',
+        'SIM-TRAINING-LEAK',
+        'SIM-TRAINING-DDOS'
+    ];
 
     function clone(value) {
         return JSON.parse(JSON.stringify(value));
+    }
+
+    function safeImageData(value) {
+        if (typeof value !== 'string' || value.length > MAX_IMAGE_DATA_URL_LENGTH) return '';
+        return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : '';
     }
 
     function readRaw() {
@@ -22,7 +122,58 @@
     }
 
     function writeRaw(list) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {
+            throw new Error('The issue report could not be saved in this browser. Check available storage and try again.');
+        }
+    }
+
+    function removeLegacyTrainingReports() {
+        var rows = readRaw();
+        var remaining = rows.filter(function (row) {
+            return LEGACY_TRAINING_REPORT_IDS.indexOf(row && row.id) === -1;
+        });
+        var removed = rows.length - remaining.length;
+        if (removed) writeRaw(remaining);
+        return removed;
+    }
+
+    function ensureCyberExerciseReports() {
+        var seeded;
+        try {
+            seeded = localStorage.getItem(CYBER_EXERCISE_SEED_KEY) === '1';
+        } catch (error) {
+            throw new Error('Cybersecurity exercise reports could not be checked in this browser.');
+        }
+        if (seeded) return 0;
+
+        var rows = readRaw();
+        var existingIds = {};
+        rows.forEach(function (row) { existingIds[row && row.id] = true; });
+        var now = Date.now();
+        var added = [];
+        CYBER_EXERCISE_REPORTS.forEach(function (scenario, index) {
+            if (existingIds[scenario.id]) return;
+            var timestamp = new Date(now - index * 60000).toISOString();
+            added.push(normalize(Object.assign({}, scenario, {
+                role: 'Training Exercise',
+                submittedBy: 'Training Exercise',
+                reference: 'Internal training exercise',
+                status: 'New',
+                isTrainingExercise: true,
+                detectedAt: timestamp,
+                submittedAt: timestamp,
+                updatedAt: timestamp
+            })));
+        });
+        if (added.length) writeRaw(added.concat(rows));
+        try {
+            localStorage.setItem(CYBER_EXERCISE_SEED_KEY, '1');
+        } catch (error) {
+            throw new Error('Cybersecurity exercise reports were saved but could not be marked as loaded.');
+        }
+        return added.length;
     }
 
     function formatReceived(iso) {
@@ -50,6 +201,8 @@
             description: entry.description || '',
             notes: entry.notes || entry.steps || '',
             attachmentName: entry.attachmentName || '',
+            attachmentDataUrl: safeImageData(entry.attachmentDataUrl),
+            isTrainingExercise: entry.isTrainingExercise === true,
             priority: entry.priority || entry.severity || 'Normal',
             incidentTitle: entry.incidentTitle || entry.title || '',
             detectedAt: entry.detectedAt || '',
@@ -102,7 +255,6 @@
         rows.sort(function (a, b) {
             return String(b.submittedAt).localeCompare(String(a.submittedAt));
         });
-        writeRaw(rows);
         return clone(rows);
     }
 
@@ -162,6 +314,82 @@
             contact: String(session.email || account.email || account.contact || account.phone || session.identity || '').trim(),
             accountId: String(session.accountId || session.customerId || account.id || account.user_id || session.identity || '')
         };
+    }
+
+    function prepareAttachment(file) {
+        return new Promise(function (resolve, reject) {
+            var name = file && file.name ? String(file.name).slice(0, 255) : '';
+            if (!file) {
+                resolve({ attachmentName: '', attachmentDataUrl: '' });
+                return;
+            }
+            if (!/^image\//i.test(file.type || '')) {
+                resolve({ attachmentName: name, attachmentDataUrl: '' });
+                return;
+            }
+            if (!/^image\/(?:jpeg|png|webp|gif|bmp)$/i.test(file.type)) {
+                reject(new Error('Choose a JPG, PNG, GIF, or WEBP image for image evidence.'));
+                return;
+            }
+            if (file.size > MAX_IMAGE_SOURCE_BYTES) {
+                reject(new Error('The selected image is too large. Choose an image under 12 MB.'));
+                return;
+            }
+
+            var imageUrl = URL.createObjectURL(file);
+            var image = new Image();
+            image.onerror = function () {
+                URL.revokeObjectURL(imageUrl);
+                reject(new Error('The selected image could not be read. Choose another image and try again.'));
+            };
+            image.onload = function () {
+                URL.revokeObjectURL(imageUrl);
+                function encode(maxDimension, quality, done) {
+                    var scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                    var context = canvas.getContext('2d');
+                    if (!context) {
+                        done(null);
+                        return;
+                    }
+                    context.fillStyle = '#fff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    canvas.toBlob(done, 'image/jpeg', quality);
+                }
+                function readBlob(blob) {
+                    if (!blob || blob.size > MAX_IMAGE_BLOB_BYTES) {
+                        reject(new Error('The image could not be reduced enough to save. Choose a smaller image and try again.'));
+                        return;
+                    }
+                    var reader = new FileReader();
+                    reader.onerror = function () {
+                        reject(new Error('The selected image could not be saved. Choose another image and try again.'));
+                    };
+                    reader.onload = function () {
+                        var dataUrl = safeImageData(reader.result);
+                        if (!dataUrl) {
+                            reject(new Error('The selected image could not be saved. Choose another image and try again.'));
+                            return;
+                        }
+                        resolve({ attachmentName: name, attachmentDataUrl: dataUrl });
+                    };
+                    reader.readAsDataURL(blob);
+                }
+                encode(1440, 0.82, function (blob) {
+                    if (!blob) {
+                        reject(new Error('The selected image could not be processed. Choose another image and try again.'));
+                    } else if (blob.size <= MAX_IMAGE_BLOB_BYTES) {
+                        readBlob(blob);
+                    } else {
+                        encode(1024, 0.62, readBlob);
+                    }
+                });
+            };
+            image.src = imageUrl;
+        });
     }
 
     // Fill the report form with the signed-in account so the name cannot be changed.
@@ -271,9 +499,21 @@
         currentReporter: currentReporter,
         setStatus: setStatus,
         update: update,
+        prepareAttachment: prepareAttachment,
         formatReceived: formatReceived,
-        inboxHref: inboxHref
+        inboxHref: inboxHref,
+        securityIncidentTypes: SECURITY_INCIDENT_TYPES.slice(),
+        ensureCyberExerciseReports: ensureCyberExerciseReports,
+        removeLegacyTrainingReports: removeLegacyTrainingReports
     };
+
+    var legacyCleanupError = null;
+    try {
+        removeLegacyTrainingReports();
+    } catch (error) {
+        legacyCleanupError = error;
+    }
+    root.KreezbyIssueReports.legacyCleanupError = legacyCleanupError;
 
     // Report an Issue forms: a "Remove" button next to the chosen file, so a wrong file can be
     // taken off before submitting. Shows only while a file is chosen.
@@ -316,8 +556,39 @@
         Array.prototype.forEach.call(inputs, addRemoveButton);
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireFileRemoval);
-    else wireFileRemoval();
-    document.addEventListener('turbo:frame-load', wireFileRemoval);
-    document.addEventListener('kreezby:page-load', wireFileRemoval);
+    function wireCyberIncidentOptions() {
+        document.querySelectorAll('form select[name="issueType"]').forEach(function (select) {
+            if (select.getAttribute('data-kz-cyber-wired') === '1') return;
+            select.setAttribute('data-kz-cyber-wired', '1');
+            var group = document.createElement('optgroup');
+            group.label = 'Cybersecurity incidents';
+            group.setAttribute('data-kz-cyber-types', '1');
+            SECURITY_INCIDENT_TYPES.forEach(function (type) {
+                var exists = Array.prototype.some.call(select.options, function (option) {
+                    return option.value === type;
+                });
+                if (exists) return;
+                var option = document.createElement('option');
+                option.value = type;
+                option.textContent = type;
+                group.appendChild(option);
+            });
+            if (group.children.length) select.appendChild(group);
+            var guidance = document.createElement('small');
+            guidance.className = 'kz-cyber-report-guidance';
+            guidance.textContent = 'Only report incidents you actually observed. Do not include passwords, attack payloads, or sensitive personal data.';
+            guidance.style.cssText = 'display:block;margin-top:6px;color:#667085;font-size:12px;line-height:1.45;';
+            select.insertAdjacentElement('afterend', guidance);
+        });
+    }
+
+    function enhanceReportForms() {
+        wireFileRemoval();
+        wireCyberIncidentOptions();
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhanceReportForms);
+    else enhanceReportForms();
+    document.addEventListener('turbo:frame-load', enhanceReportForms);
+    document.addEventListener('kreezby:page-load', enhanceReportForms);
 })(window);

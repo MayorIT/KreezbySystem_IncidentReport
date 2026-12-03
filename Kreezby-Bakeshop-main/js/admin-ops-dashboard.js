@@ -183,7 +183,13 @@
     // Purchase-order entries that mirror a customer order are skipped so nothing is counted twice.
     function eachOrder(fn) {
         var seen = {};
-        readJson('kreezbyOrders', []).forEach(function (order) {
+        var customerOrders = readJson('kreezbyOrders', []);
+        if (!Array.isArray(customerOrders)) customerOrders = [];
+        var demoData = readJson('kz-demo-business-data-v1', null);
+        if (demoData && demoData.active && Array.isArray(demoData.orders)) {
+            customerOrders = customerOrders.concat(demoData.orders);
+        }
+        customerOrders.forEach(function (order) {
             if (!order) return;
             if (order.orderNumber) seen[String(order.orderNumber)] = true;
             if (order.poCode) seen[String(order.poCode)] = true;
@@ -615,7 +621,7 @@
         var horizon = addDays(today, state.expiryDays);
         // A product with no stock has nothing that can expire, so it is not listed.
         var expiring = model.stocks.filter(function (row) {
-            return row.stock > 0 && row.expires && row.expires <= horizon;
+            return row.stock > 0 && row.expires && row.expires >= today && row.expires <= horizon;
         }).sort(function (a, b) { return a.expires < b.expires ? -1 : 1; });
         var table = root.querySelector('[data-expiry]');
         table.innerHTML = expiring.length

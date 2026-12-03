@@ -25,7 +25,7 @@
         + '<div id="settings-sub-content"></div>'
         + '<div id="kreezby-backup-tools" style="margin-top:18px;">'
         + '<h4 class="settings-section-title">Backup and restore</h4>'
-        + '<p class="settings-section-desc">Download inventory, sales, orders, accounts, and issue reports, or put a saved backup back.</p>'
+        + '<p class="settings-section-desc">Download all saved data, or restore a Kreezby backup or MongoDB JSON export.</p>'
         + '<button type="button" class="kz-settings-btn" id="kreezby-backup-download">Download backup</button> '
         + '<label style="margin-left:8px;">Restore backup <input type="file" id="kreezby-backup-file" accept="application/json,.json"></label>'
         + '<p id="kreezby-backup-note" style="margin-top:8px;"></p></div>';

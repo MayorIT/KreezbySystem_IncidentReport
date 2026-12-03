@@ -28,9 +28,17 @@
   function isAdminContext() {
     try {
       var path = (location.pathname || '').replace(/\\/g, '/');
-      if (/\/admin\//i.test(path)) return true;
+      if (/\/(?:admin|head_admin)\//i.test(path)) return true;
       var file = path.split('/').pop() || '';
-      return /admin\.html$/i.test(file) || /-admin\.html$/i.test(file);
+      return /admin\.html$/i.test(file) || /-(?:head)?admin\.html$/i.test(file);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isStaffContext() {
+    try {
+      return /\/staff\//i.test((location.pathname || '').replace(/\\/g, '/'));
     } catch (e) {
       return false;
     }
@@ -44,6 +52,31 @@
 
   function adminTestPayload() {
     return embeddedAdminSales();
+  }
+
+  function mergeLocalSalesPayload(imported, embedded) {
+    var reports = {};
+    (imported.dailyReports || []).forEach(function (report) {
+      if (report && report.id) reports[report.id] = report;
+    });
+    (embedded.dailyReports || []).forEach(function (report) {
+      if (report && report.id && !reports[report.id]) reports[report.id] = report;
+    });
+    var dailyReports = Object.keys(reports).map(function (id) { return reports[id]; });
+    dailyReports.sort(function (a, b) {
+      return String(a.reportDate || '').localeCompare(String(b.reportDate || ''));
+    });
+    var dates = dailyReports.map(function (report) { return report.reportDate; }).filter(Boolean).sort();
+    var notes = [imported.note, embedded.note].filter(Boolean);
+    return Object.assign({}, imported, {
+      dateRange: dates.length ? { from: dates[0], to: dates[dates.length - 1] } : (imported.dateRange || embedded.dateRange),
+      sources: Object.assign({}, embedded.sources || {}, imported.sources || {}),
+      note: notes.join(' '),
+      isTestData: true,
+      adminOnly: !!(imported.adminOnly || embedded.adminOnly),
+      dailyReports: dailyReports,
+      sales: []
+    });
   }
 
   var SOURCE_PREFIX = {
@@ -106,6 +139,18 @@
 
   function loadLocalSales() {
     var embedded = adminTestPayload();
+    if (isAdminContext() || isStaffContext()) {
+      try {
+        var imported = JSON.parse(localStorage.getItem('kreezby-sales-route-import-v1') || 'null');
+        if (imported && Array.isArray(imported.dailyReports) && imported.dailyReports.length) {
+          return Promise.resolve(applyBasePayload(embedded
+            ? mergeLocalSalesPayload(imported, embedded)
+            : imported));
+        }
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    }
     if (embedded) return Promise.resolve(applyBasePayload(embedded));
     if (!isAdminContext()) return Promise.resolve(applyBasePayload(zeroPayload()));
     return loadFakeAdminJson().then(function (data) {

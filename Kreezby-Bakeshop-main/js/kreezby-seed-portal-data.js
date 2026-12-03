@@ -7,6 +7,40 @@
 
     var VERSION = '20261023clean';
     var VERSION_KEY = 'kreezbyPortalSeedVersion';
+    var DEMO_DATA_KEY = 'kz-demo-business-data-v1';
+
+    var DEMO_PRODUCT_STOCK = {
+        'CRK-CHO-P': 145,
+        'CRK-ALM-P': 190,
+        'CRK-LEM-P': 220,
+        'CRK-BUT-J': 260,
+        'CRK-MNG-J': 85,
+        'CRK-UBE-P': 75
+    };
+    var DEMO_MATERIAL_STOCK = {
+        'RM-WFL-01': 150,
+        'RM-WSG-01': 90,
+        'RM-OIL-01': 55,
+        'RM-EGG-01': 80,
+        'RM-COC-01': 35,
+        'RM-BKP-01': 75,
+        'RM-SLT-01': 40,
+        'RM-CFS-01': 60,
+        'RM-PSB-01': 18,
+        'PKG-SUP-01': 120,
+        'PKG-STK-CHO': 100,
+        'PKG-STK-ALM': 90,
+        'PKG-STK-CSH': 75,
+        'PKG-STK-STR': 75,
+        'PKG-STK-RVL': 75,
+        'PKG-STK-LEM': 90,
+        'PKG-STK-MEL': 70,
+        'PKG-STK-PAN': 70,
+        'PKG-STK-UBE': 80,
+        'PKG-STK-MNG': 80,
+        'PKG-STK-BUT': 85,
+        'PKG-STK-AST': 100
+    };
 
     function clone(value) {
         return JSON.parse(JSON.stringify(value));
@@ -38,6 +72,126 @@
             if (current == null && isEmptyValue(value)) return;
             localStorage.setItem(key, next);
         } catch (e) { /* ignore */ }
+    }
+
+    function saveJsonOrThrow(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (error) {
+            throw new Error('Could not save demo data: ' + (error && error.message ? error.message : 'browser storage is unavailable.'));
+        }
+    }
+
+    function localDate(date) {
+        return date.getFullYear() + '-' +
+            ('0' + (date.getMonth() + 1)).slice(-2) + '-' +
+            ('0' + date.getDate()).slice(-2);
+    }
+
+    function dateOffset(days) {
+        var date = new Date();
+        date.setDate(date.getDate() + days);
+        return localDate(date);
+    }
+
+    function makeDemoOrder(number, date, status, items) {
+        var subtotal = items.reduce(function (sum, item) {
+            return sum + item.qty * item.cost;
+        }, 0);
+        var accountName = 'Demo Customer ' + number;
+        return {
+            orderNumber: 'KZ-DEMO-ORDER-' + number,
+            receiptNumber: 'KZ-DEMO-RECEIPT-' + number,
+            items: items,
+            subtotal: subtotal,
+            totalAmount: subtotal,
+            total: '₱' + subtotal.toFixed(2),
+            paymentMethod: 'cash_on_delivery',
+            paymentStatus: 'paid',
+            accountType: 'Demo Customer',
+            accountName: accountName,
+            accountArea: 'Demo Area',
+            customerId: 'demo-customer-' + number,
+            customerEmail: 'demo-customer-' + number + '@example.invalid',
+            shippingInfo: { fullName: accountName, address: 'Demo Address' },
+            fulfillment: 'pickup',
+            status: status,
+            date: date + 'T12:00:00.000Z',
+            inventoryDeducted: true,
+            isDemoData: true,
+            demoLabel: 'DEMO DATA'
+        };
+    }
+
+    function demoOrders() {
+        var previousMonth = new Date();
+        previousMonth.setMonth(previousMonth.getMonth() - 1, 15);
+        return [
+            makeDemoOrder('001', dateOffset(-1), 'Completed', [
+                { name: 'Chocolate Crinkles', qty: 3, cost: 165 }
+            ]),
+            makeDemoOrder('002', dateOffset(0), 'Processing', [
+                { name: 'Lemon Crinkles', qty: 4, cost: 165 }
+            ]),
+            makeDemoOrder('003', dateOffset(-2), 'Completed', [
+                { name: 'Choco Butternut Crinkles', qty: 2, cost: 200 },
+                { name: 'Ube Crinkles', qty: 1, cost: 165 }
+            ]),
+            makeDemoOrder('004', dateOffset(-3), 'Cancelled', [
+                { name: 'Mango Crinkles', qty: 2, cost: 165 }
+            ]),
+            makeDemoOrder('005', localDate(previousMonth), 'Completed', [
+                { name: 'Choco-Almond Crinkles', qty: 3, cost: 165 }
+            ])
+        ];
+    }
+
+    function demoSalesRows() {
+        return [
+            { id: 'KZ-DEMO-SALE-001', sales_date: dateOffset(-1), product_id: 'CRK-CHO-P', quantity_sold: 3, isDemoData: true },
+            { id: 'KZ-DEMO-SALE-002', sales_date: dateOffset(0), product_id: 'CRK-LEM-P', quantity_sold: 4, isDemoData: true },
+            { id: 'KZ-DEMO-SALE-003', sales_date: dateOffset(-2), product_id: 'CRK-BUT-J', quantity_sold: 2, isDemoData: true },
+            { id: 'KZ-DEMO-SALE-004', sales_date: dateOffset(-2), product_id: 'CRK-UBE-P', quantity_sold: 1, isDemoData: true }
+        ];
+    }
+
+    function ensureDemoData() {
+        var existingManifest = readJson(DEMO_DATA_KEY, null);
+        if (existingManifest && existingManifest.active) return false;
+        var manifest = {
+            version: 1,
+            active: true,
+            label: 'DEMO DATA',
+            orders: demoOrders(),
+            productStock: clone(DEMO_PRODUCT_STOCK),
+            materialStock: clone(DEMO_MATERIAL_STOCK),
+            sales: demoSalesRows()
+        };
+        saveJsonOrThrow(DEMO_DATA_KEY, manifest);
+        return true;
+    }
+
+    function isDemoPortal() {
+        var path = (location.pathname || '').replace(/\\/g, '/').toLowerCase();
+        return /\/(?:admin|head_admin|staff)\//.test(path);
+    }
+
+    function renderDemoNotice() {
+        if (!document.body || !isDemoPortal()) return;
+        var notice = document.getElementById('kreezby-demo-data-notice');
+        if (notice) return;
+
+        var manifest = readJson(DEMO_DATA_KEY, null);
+        if (!manifest || !manifest.active) return;
+
+        notice = document.createElement('aside');
+        notice.id = 'kreezby-demo-data-notice';
+        notice.setAttribute('role', 'status');
+        notice.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 28px);padding:11px 14px;border:1px solid #f0c36d;border-radius:10px;background:#fff8e6;color:#5d4300;box-shadow:0 4px 18px rgba(0,0,0,.18);font:13px/1.4 Arial,sans-serif;';
+        var message = document.createElement('span');
+        message.textContent = 'DEMO DATA IS ACTIVE. Some Dashboard Totals Include Labeled Fictional Samples. Real Records Stay Separate.';
+        notice.appendChild(message);
+        document.body.appendChild(notice);
     }
 
     function currentVersion() {
@@ -208,6 +362,11 @@
         var bos = readJson('kreezby-bo-orders-v1', {});
         var rets = readJson('kreezby-return-records-v1', {});
         var orders = readJson('kreezbyOrders', []);
+        if (!Array.isArray(orders)) orders = [];
+        var demoData = readJson(DEMO_DATA_KEY, null);
+        if (isDemoPortal() && demoData && demoData.active && Array.isArray(demoData.orders)) {
+            orders = orders.concat(demoData.orders);
+        }
 
         function matchesEntity(record) {
             if (!name) return true;
@@ -218,7 +377,7 @@
         var recvCount = Object.keys(recvs).length;
         var boCount = Object.keys(bos).length;
         var retCount = Object.keys(rets).length;
-        var salesCount = Array.isArray(orders) ? orders.length : 0;
+        var salesCount = orders.length;
         var alertCount = 3;
 
         if (path.indexOf('/retailer/') >= 0 && name) {
@@ -239,19 +398,30 @@
             else if (label.indexOf('bo record') >= 0) value.textContent = String(boCount);
             else if (label.indexOf('return') >= 0) value.textContent = String(retCount);
             else if (label.indexOf('sales') >= 0) value.textContent = String(salesCount);
-            else if (label.indexOf('order tracking') >= 0) value.textContent = String(Array.isArray(orders) ? orders.length : 0);
+            else if (label.indexOf('order tracking') >= 0) value.textContent = String(orders.length);
             else if (label.indexOf('alert') >= 0) value.textContent = String(alertCount);
         });
     }
 
 
     function bindUi() {
+        if (isDemoPortal()) {
+            try {
+                ensureDemoData();
+            } catch (error) {
+                if (window.console && typeof window.console.error === 'function') window.console.error(error);
+                window.alert((error && error.message) || 'Could not load demo data.');
+            }
+        }
+        renderDemoNotice();
         fillDashboardCounts();
     }
 
     root.KreezbyPortalSeed = {
         VERSION: VERSION,
         apply: apply,
+        ensureDemoData: ensureDemoData,
+        renderDemoNotice: renderDemoNotice,
         fillDashboardCounts: fillDashboardCounts,
         portalName: portalName,
         countMap: countMap,

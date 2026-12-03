@@ -1,18 +1,99 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="icon" type="image/png" sizes="32x32" href="../assets/logo/favicon-32.png?v=20261018tab">
-    <link rel="icon" type="image/png" href="../assets/logo/favicon.png?v=20261018tab">
-    <link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png?v=20261018tab">
-
-<script src="../js/kreezby-db-sync.js?v=20261203localauthfix"></script>
     <meta charset="UTF-8">
-    <meta http-equiv="refresh" content="0; url=issue-reports-headadmin.html">
-    <title>Report Center</title>
-    <script>window.location.replace('issue-reports-headadmin.html');</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Head Admin — Report an Incident</title>
+    <script src="../js/kreezby-db-sync.js?v=20261203cyberreports"></script>
+    <link rel="stylesheet" href="../css/pages/staff/report_issue-staff.css">
     <link rel="stylesheet" href="/css/shared/kreezby-title-case.css">
 </head>
 <body>
-    <p>Issue reports are reviewed in <a href="issue-reports-headadmin.html">Report Center</a>.</p>
+    <main class="page-shell">
+        <section class="report-panel">
+            <header class="report-header">
+                <a href="issue-reports-headadmin.html">← Back to Report Center</a>
+                <h1>Report an Incident</h1>
+                <p>Document observed facts for review. This form records incidents; it does not run attacks or access systems.</p>
+            </header>
+            <div class="report-body">
+                <form class="report-form" id="head-admin-incident-form">
+                    <div class="form-grid">
+                        <div class="form-row">
+                            <label for="head-admin-reporter">Reported By</label>
+                            <input id="head-admin-reporter" name="fullName" type="text" required>
+                        </div>
+                        <div class="form-row">
+                            <label for="head-admin-issue-type">Incident Type</label>
+                            <select id="head-admin-issue-type" name="issueType" required>
+                                <option value="">Select Incident Type</option>
+                                <option>Security Incident</option>
+                            </select>
+                        </div>
+                        <div class="form-row full-width">
+                            <label for="head-admin-incident-title">Incident Title</label>
+                            <input id="head-admin-incident-title" name="incidentTitle" type="text" maxlength="120" required>
+                        </div>
+                        <div class="form-row full-width">
+                            <label for="head-admin-affected-system">Affected System or Location</label>
+                            <input id="head-admin-affected-system" name="affectedSystem" type="text" maxlength="120" required>
+                        </div>
+                        <div class="form-row full-width">
+                            <label for="head-admin-description">What Happened?</label>
+                            <textarea id="head-admin-description" name="description" maxlength="2000" required></textarea>
+                        </div>
+                        <div class="form-row full-width">
+                            <label for="head-admin-response">Response or Follow-up Notes</label>
+                            <textarea id="head-admin-response" name="notes" maxlength="1200"></textarea>
+                        </div>
+                        <div class="form-row full-width">
+                            <label for="head-admin-attachment">Attach Image Evidence (Optional)</label>
+                            <input id="head-admin-attachment" name="attachment" type="file" accept="image/*">
+                            <small>Do not attach passwords, credentials, or real personal data.</small>
+                        </div>
+                    </div>
+                    <p id="head-admin-report-status" role="status" aria-live="polite" hidden></p>
+                    <div class="form-actions">
+                        <button type="submit" class="btn-submit">Submit Report</button>
+                        <a href="issue-reports-headadmin.html" class="btn-secondary">Return to Report Center</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+    <script src="../js/kreezby-issue-reports.js?v=20261203realincidents"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('head-admin-incident-form');
+            var status = document.getElementById('head-admin-report-status');
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (!form.reportValidity()) return;
+                try {
+                    if (!window.KreezbyIssueReports) throw new Error('The incident report service is unavailable. Refresh the page and try again.');
+                    var file = form.elements.attachment.files && form.elements.attachment.files[0];
+                    var attachment = await KreezbyIssueReports.prepareAttachment(file);
+                    KreezbyIssueReports.add({
+                        role: 'Head Admin',
+                        submittedBy: form.elements.fullName.value.trim(),
+                        incidentTitle: form.elements.incidentTitle.value.trim(),
+                        issueType: form.elements.issueType.value,
+                        affectedSystem: form.elements.affectedSystem.value.trim(),
+                        description: form.elements.description.value.trim(),
+                        notes: form.elements.notes.value.trim(),
+                        attachmentName: attachment.attachmentName,
+                        attachmentDataUrl: attachment.attachmentDataUrl,
+                        status: 'New'
+                    });
+                    form.querySelector('button[type="submit"]').disabled = true;
+                    status.hidden = false;
+                    status.textContent = 'Issue sent successfully.';
+                } catch (error) {
+                    status.hidden = false;
+                    status.textContent = error && error.message ? error.message : 'The incident report could not be saved.';
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

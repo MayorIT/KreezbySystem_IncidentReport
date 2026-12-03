@@ -6,6 +6,7 @@
     'use strict';
 
     var STORE_KEY = 'kreezby_data_dictionary_v1';
+    var DEMO_DATA_KEY = 'kz-demo-business-data-v1';
     var lastSaleError = '';
     var ALERT_LINES = {
         'CRK-CHO-P': 100, 'CRK-ALM-P': 80, 'CRK-LEM-P': 90, 'CRK-BUT-J': 70, 'CRK-MNG-J': 60, 'CRK-UBE-P': 50,
@@ -237,6 +238,7 @@
 
     function salesTransactions() {
         var extra = readJson(STORE_KEY, {}).sales_transactions_extra || [];
+        var demo = readJson(DEMO_DATA_KEY, null);
         var rows = [];
         PRODUCTS.forEach(function (product) {
             product.quantities.forEach(function (qty, index) {
@@ -250,6 +252,11 @@
         extra.forEach(function (row) {
             if (row && row.product_id && row.sales_date) rows.push(row);
         });
+        if (demo && demo.active && Array.isArray(demo.sales)) {
+            demo.sales.forEach(function (row) {
+                if (row && row.product_id && row.sales_date) rows.push(row);
+            });
+        }
         return rows;
     }
 
@@ -404,9 +411,25 @@
                 account_name: order.accountName || '',
                 account_area: order.accountArea || '',
                 status: order.status || '',
-                date: order.date || ''
+                date: order.date || '',
+                is_demo_data: !!order.isDemoData
             });
         });
+        var demo = readJson(DEMO_DATA_KEY, null);
+        if (demo && demo.active && Array.isArray(demo.orders)) {
+            demo.orders.forEach(function (order) {
+                if (!order) return;
+                rows.push({
+                    order_id: order.orderNumber || order.receiptNumber,
+                    account_type: order.accountType || 'Demo Customer',
+                    account_name: order.accountName || '',
+                    account_area: order.accountArea || '',
+                    status: order.status || '',
+                    date: order.date || '',
+                    is_demo_data: true
+                });
+            });
+        }
         var pos = readJson('kreezby-po-orders-v1', {});
         Object.keys(pos || {}).forEach(function (code) {
             var order = pos[code];
@@ -579,6 +602,7 @@
 
     function insightSnapshot() {
         var salesByProduct = {};
+        var demo = readJson(DEMO_DATA_KEY, null);
         salesTransactions().forEach(function (row) {
             if (!row || !row.product_id) return;
             salesByProduct[row.product_id] = (salesByProduct[row.product_id] || 0) + (Number(row.quantity_sold) || 0);
@@ -587,18 +611,26 @@
         return {
             asOf: new Date().toISOString().slice(0, 10),
             products: liveProcurement().map(function (row) {
+                var demoStock = demo && demo.active && demo.productStock ? demo.productStock[row.product_id] : null;
+                var isDemo = Number(row.current_stock) <= 0 && demoStock != null;
                 return {
+                    product_id: row.product_id,
                     name: row.product_name,
-                    stock: row.current_stock,
+                    stock: isDemo ? Number(demoStock) : row.current_stock,
                     recommendedStock: row.recommended_quantity,
-                    recentSales: salesByProduct[row.product_id] || 0
+                    recentSales: salesByProduct[row.product_id] || 0,
+                    isDemoData: isDemo
                 };
             }),
             materials: RAW_MATERIALS.map(function (item) {
+                var demoStock = demo && demo.active && demo.materialStock ? demo.materialStock[item.material_id] : null;
+                var actualStock = materialStock[item.material_id];
+                var isDemo = Number(actualStock) <= 0 && demoStock != null;
                 return {
                     name: item.name,
-                    stock: materialStock[item.material_id],
-                    expires: item.expiration_date
+                    stock: isDemo ? Number(demoStock) : actualStock,
+                    expires: item.expiration_date,
+                    isDemoData: isDemo
                 };
             }),
             alerts: alerts().filter(function (alert) {
@@ -668,7 +700,11 @@
         data.product_prices = previous.product_prices || {};
         data.product_batches = previous.product_batches || [];
         if (previous.retailer_price != null) data.retailer_price = previous.retailer_price;
-        writeState(data);
+        var storedData = Object.assign({}, data, {
+            sales_transactions: sales.filter(function (row) { return !row || !row.isDemoData; }),
+            orders: data.orders.filter(function (row) { return !row.is_demo_data; })
+        });
+        writeState(storedData);
         return data;
     }
 

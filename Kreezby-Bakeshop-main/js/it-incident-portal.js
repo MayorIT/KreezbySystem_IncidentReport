@@ -128,7 +128,9 @@
             '<div class="detail-actions"><button class="mini-button" type="button" data-detail-action="edit">Edit</button>' +
             '<button class="mini-button" type="button" data-detail-action="print">Print</button></div></div>' +
             '<div class="detail-pills"><span class="priority-pill ' + priorityClass(priority) + '">' + escapeHtml(priority) + '</span>' +
-            '<span class="status-pill status-' + normalizedStatus(status) + '">' + escapeHtml(status) + '</span></div>' +
+            '<span class="status-pill status-' + normalizedStatus(status) + '">' + escapeHtml(status) + '</span>' +
+            (report.isTrainingExercise ? '<span class="exercise-badge">TRAINING EXERCISE</span>' : '') + '</div>' +
+            (report.isTrainingExercise ? '<p class="exercise-notice">This is a fictional training record. No live attack or production impact occurred.</p>' : '') +
             '<div class="detail-facts">' +
             '<div class="detail-fact"><span>Category</span><strong>' + escapeHtml(report.issueType || 'Other') + '</strong></div>' +
             '<div class="detail-fact"><span>Reported by</span><strong>' + escapeHtml(report.submittedBy || 'Unknown') + '</strong></div>' +
@@ -145,6 +147,12 @@
             renderSection('Root cause', report.rootCause) +
             renderSection('Recovery / resolution', report.recoveryActions) +
             renderSection('Evidence and follow-up', report.evidenceReference || report.attachmentName) +
+            (report.attachmentDataUrl
+                ? '<section class="detail-section"><h3>Attached image</h3><a class="detail-attachment-link" href="' +
+                    escapeHtml(report.attachmentDataUrl) + '" target="_blank" rel="noopener"><img class="detail-attachment" src="' +
+                    escapeHtml(report.attachmentDataUrl) + '" alt="Attached evidence: ' + escapeHtml(report.attachmentName || reportTitle(report)) +
+                    '"></a></section>'
+                : '') +
             renderSection('Lessons learned / prevention', report.lessonsLearned) +
             '<hr class="detail-rule"><label class="detail-status-label" for="detail-status">Update incident status</label>' +
             '<select class="detail-status" id="detail-status" aria-label="Update incident status">' +
@@ -180,7 +188,9 @@
             var date = report.submittedAt ? formatDate(report.submittedAt, false) : 'Just now';
             return '<tr class="' + rowClass + '" data-incident-id="' + escapeHtml(report.id) + '" tabindex="0" aria-label="Open ' +
                 escapeHtml(reportTitle(report)) + '">' +
-                '<td><span class="incident-name">' + escapeHtml(reportTitle(report)) + '</span><span class="incident-meta">' +
+                '<td><span class="incident-name">' + escapeHtml(reportTitle(report)) + '</span>' +
+                (report.isTrainingExercise ? '<span class="exercise-badge">TRAINING EXERCISE</span>' : '') +
+                '<span class="incident-meta">' +
                 escapeHtml(report.id) + ' · ' + escapeHtml(report.issueType || 'Other') + '</span></td>' +
                 '<td><span class="priority-pill ' + priorityClass(report.priority) + '">' + escapeHtml(report.priority || 'Normal') + '</span></td>' +
                 '<td class="reporter-cell">' + escapeHtml(report.submittedBy || 'Unknown') + '</td>' +
@@ -271,7 +281,7 @@
         else dialog.setAttribute('open', '');
     }
 
-    function saveReport(event) {
+    async function saveReport(event) {
         event.preventDefault();
         if (!form.reportValidity()) return;
 
@@ -284,33 +294,37 @@
             showToast('Enter a valid incident detection date and time.', true);
             return;
         }
-        var reportData = {
-            id: existingId || undefined,
-            role: previous ? previous.role : 'IT Support',
-            submittedBy: previous ? previous.submittedBy : reporter.name,
-            accountName: previous ? previous.accountName : reporter.name,
-            accountId: previous ? previous.accountId : reporter.accountId,
-            contact: previous ? previous.contact : reporter.contact,
-            incidentTitle: form.elements.incidentTitle.value.trim(),
-            issueType: form.elements.issueType.value,
-            priority: form.elements.priority.value,
-            status: previous ? previous.status : 'New',
-            detectedAt: detectedAt.toISOString(),
-            affectedSystem: form.elements.affectedSystem.value.trim(),
-            reference: form.elements.affectedSystem.value.trim(),
-            affectedUsers: form.elements.affectedUsers.value,
-            detectionMethod: form.elements.detectionMethod.value.trim(),
-            description: form.elements.description.value.trim(),
-            impact: form.elements.impact.value.trim(),
-            responseActions: form.elements.responseActions.value.trim(),
-            rootCause: form.elements.rootCause.value.trim(),
-            recoveryActions: form.elements.recoveryActions.value.trim(),
-            evidenceReference: form.elements.evidenceReference.value.trim(),
-            lessonsLearned: form.elements.lessonsLearned.value.trim(),
-            submittedAt: previous ? previous.submittedAt : new Date().toISOString()
-        };
 
         try {
+            var file = form.elements.attachment.files && form.elements.attachment.files[0];
+            var attachment = await store.prepareAttachment(file);
+            var reportData = {
+                id: existingId || undefined,
+                role: previous ? previous.role : 'IT Support',
+                submittedBy: previous ? previous.submittedBy : reporter.name,
+                accountName: previous ? previous.accountName : reporter.name,
+                accountId: previous ? previous.accountId : reporter.accountId,
+                contact: previous ? previous.contact : reporter.contact,
+                incidentTitle: form.elements.incidentTitle.value.trim(),
+                issueType: form.elements.issueType.value,
+                priority: form.elements.priority.value,
+                status: previous ? previous.status : 'New',
+                detectedAt: detectedAt.toISOString(),
+                affectedSystem: form.elements.affectedSystem.value.trim(),
+                reference: form.elements.affectedSystem.value.trim(),
+                affectedUsers: form.elements.affectedUsers.value,
+                detectionMethod: form.elements.detectionMethod.value.trim(),
+                description: form.elements.description.value.trim(),
+                impact: form.elements.impact.value.trim(),
+                responseActions: form.elements.responseActions.value.trim(),
+                rootCause: form.elements.rootCause.value.trim(),
+                recoveryActions: form.elements.recoveryActions.value.trim(),
+                evidenceReference: form.elements.evidenceReference.value.trim(),
+                attachmentName: file ? attachment.attachmentName : (previous ? previous.attachmentName : ''),
+                attachmentDataUrl: file ? attachment.attachmentDataUrl : (previous ? previous.attachmentDataUrl : ''),
+                lessonsLearned: form.elements.lessonsLearned.value.trim(),
+                submittedAt: previous ? previous.submittedAt : new Date().toISOString()
+            };
             var saved = existingId ? store.update(existingId, reportData) : store.add(reportData);
             if (!saved) throw new Error('The report could not be saved.');
             var persisted = findReport(saved.id);
@@ -321,7 +335,7 @@
             selectedId = saved.id;
             dialog.close();
             render();
-            showToast(existingId ? 'Incident report updated.' : 'Incident report submitted.');
+            showToast(existingId ? 'Incident report updated.' : 'Issue sent successfully.');
         } catch (error) {
             showToast(error && error.message ? error.message : 'The incident report could not be saved.', true);
         }
@@ -335,6 +349,55 @@
     document.getElementById('user-avatar').textContent = String(reporter.name || 'IT').trim().split(/\s+/).slice(0, 2).map(function (part) {
         return part.charAt(0).toUpperCase();
     }).join('');
+
+    var menuToggle = document.getElementById('it-menu-toggle');
+    if (menuToggle) {
+        function mobileNavigation() {
+            return window.matchMedia ? window.matchMedia('(max-width: 900px)').matches : window.innerWidth <= 900;
+        }
+
+        function syncMenuState() {
+            var isMobile = mobileNavigation();
+            if (!isMobile) document.body.classList.remove('kreezby-nav-open');
+            var open = isMobile
+                ? document.body.classList.contains('kreezby-nav-open')
+                : !document.body.classList.contains('sidebar-collapsed');
+            menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            menuToggle.setAttribute('aria-pressed', open ? 'true' : 'false');
+            menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+        }
+
+        try {
+            if (!mobileNavigation() && localStorage.getItem('kreezbySidebarCollapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+        } catch (error) {
+            showToast('Could not restore the saved navigation preference.', true);
+        }
+
+        menuToggle.addEventListener('click', function () {
+            if (mobileNavigation()) {
+                document.body.classList.toggle('kreezby-nav-open');
+            } else {
+                var collapsed = document.body.classList.toggle('sidebar-collapsed');
+                try {
+                    localStorage.setItem('kreezbySidebarCollapsed', collapsed ? '1' : '0');
+                } catch (error) {
+                    showToast('Could not save the navigation preference.', true);
+                }
+            }
+            syncMenuState();
+        });
+
+        document.querySelectorAll('.it-sidebar a').forEach(function (link) {
+            link.addEventListener('click', function () {
+                if (mobileNavigation()) document.body.classList.remove('kreezby-nav-open');
+                syncMenuState();
+            });
+        });
+        window.addEventListener('resize', syncMenuState);
+        syncMenuState();
+    }
 
     document.getElementById('create-report').addEventListener('click', function () { openReport(null); });
     document.getElementById('create-report-side').addEventListener('click', function () { openReport(null); });
@@ -432,5 +495,13 @@
         if (event.key === store.STORAGE_KEY) render();
     });
 
+    if (store.legacyCleanupError) {
+        showToast(store.legacyCleanupError.message || 'Old training reports could not be removed from this browser.', true);
+    }
+    try {
+        store.ensureCyberExerciseReports();
+    } catch (error) {
+        showToast(error && error.message ? error.message : 'Cybersecurity exercise reports could not be loaded.', true);
+    }
     render();
 })();

@@ -6,53 +6,49 @@
     <meta name="theme-color" content="#111827">
     <title>Incident Desk | Kreezby IT</title>
     <link rel="icon" type="image/png" href="../assets/logo/favicon.png">
-    <link rel="stylesheet" href="../css/pages/it_kreezby/it-incident-portal.css">
-    <link rel="stylesheet" href="/css/shared/kreezby-title-case.css">
+    <link rel="stylesheet" href="../css/pages/admin/admin.css">
+    <link rel="stylesheet" href="../css/shared/admin-icon-sidebar.css?v=20260927active">
+    <link rel="stylesheet" href="../css/pages/it_kreezby/it-incident-portal.css?v=20261203sitelayout">
+    <link rel="stylesheet" href="../css/shared/kreezby-title-case.css">
 </head>
-<body>
+<body class="it-portal">
     <div class="app-shell">
-        <aside class="sidebar" aria-label="Main navigation">
-            <a class="brand" href="index.html" aria-label="Kreezby IT incident desk">
-                <span class="brand-mark" aria-hidden="true">K</span>
-                <span class="brand-copy"><strong>KREEZBY</strong><small>IT SERVICE DESK</small></span>
-            </a>
-            <div class="sidebar-label">WORKSPACE</div>
-            <nav class="side-nav">
-                <a class="side-link is-active" href="#overview" aria-current="page">
-                    <span class="nav-icon" aria-hidden="true">◫</span> Overview
-                </a>
-                <a class="side-link" href="#incident-list">
-                    <span class="nav-icon" aria-hidden="true">▤</span> Incident reports
-                    <span class="nav-count" id="nav-open-count">0</span>
-                </a>
-                <button class="side-link" type="button" id="create-report-side">
-                    <span class="nav-icon" aria-hidden="true">＋</span> New incident
-                </button>
-            </nav>
-            <div class="sidebar-label sidebar-label-lower">RESPONSE GUIDE</div>
-            <div class="response-guide">
-                <span class="guide-icon" aria-hidden="true">✦</span>
-                <strong>Respond with care</strong>
-                <p>Record the facts, protect evidence, and keep affected people informed.</p>
+        <header class="top-navbar-node">
+            <div class="brand-logo-panel">
+                <button class="hamburger-toggle" id="it-menu-toggle" type="button" aria-label="Close menu" aria-expanded="true" aria-pressed="true">☰</button>
+                <img src="../assets/logo/kreezby-logo.png" alt="Kreezby logo">
+                <span class="it-header-label">IT Service Desk</span>
             </div>
-            <div class="sidebar-bottom">
-                <span class="online-dot" aria-hidden="true"></span>
-                <span>Saved on this device</span>
+            <div class="top-nav-links-right">
+                <span class="today-label" id="today-label"></span>
+                <span class="avatar" id="user-avatar" aria-hidden="true">IT</span>
+                <span class="user-name" id="user-name">IT Support</span>
+                <button class="logout-button" id="logout-button" type="button">Sign out</button>
             </div>
-        </aside>
+        </header>
 
-        <main class="main-content" id="overview">
-            <header class="topbar">
-                <div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong>Incident desk</strong></div>
-                <div class="topbar-actions">
-                    <span class="today-label" id="today-label"></span>
-                    <span class="avatar" id="user-avatar" aria-hidden="true">IT</span>
-                    <span class="user-name" id="user-name">IT Support</span>
-                    <button class="logout-button" id="logout-button" type="button">Sign out</button>
-                </div>
-            </header>
+        <div class="core-viewport-wrapper">
+            <aside class="sidebar dark-sidebar-panel kreezby-icon-sidebar kreezby-sidebar-ready it-sidebar" aria-label="IT navigation">
+                <nav class="kreezby-sidebar-nav">
+                    <a class="kreezby-sidebar-nav-item is-active" href="#overview" aria-current="page">
+                        <span class="kreezby-sidebar-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg></span>
+                        <span class="kreezby-sidebar-nav-label">Overview</span>
+                    </a>
+                    <a class="kreezby-sidebar-nav-item" href="#incident-list">
+                        <span class="kreezby-sidebar-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 11h8M8 15h8"/></svg></span>
+                        <span class="kreezby-sidebar-nav-label">Incident reports</span>
+                        <span class="kreezby-sidebar-notification-badge" id="nav-open-count">0</span>
+                    </a>
+                    <button class="kreezby-sidebar-nav-item" type="button" id="create-report-side">
+                        <span class="kreezby-sidebar-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                        <span class="kreezby-sidebar-nav-label">New incident</span>
+                    </button>
+                </nav>
+                <div class="it-sidebar-footer">IT SERVICE DESK</div>
+            </aside>
 
-            <section class="page-content">
+            <main class="main-content workspace-view-canvas" id="overview">
+                <section class="page-content">
                 <div class="page-heading">
                     <div>
                         <div class="eyebrow"><span class="eyebrow-dot"></span> IT OPERATIONS <span class="eyebrow-divider">/</span> INCIDENT MANAGEMENT</div>
@@ -141,9 +137,10 @@
                         </div>
                     </aside>
                 </section>
-                <footer class="page-footer"><span>Kreezby IT Service Desk</span><span>Local mode · reports are saved in this browser only.</span></footer>
-            </section>
-        </main>
+                    <footer class="page-footer"><span>Kreezby IT Service Desk</span></footer>
+                </section>
+            </main>
+        </div>
     </div>
 
     <dialog class="report-dialog" id="report-dialog" aria-labelledby="dialog-title">
@@ -212,6 +209,10 @@
                 <label class="form-field form-field-wide">Evidence or follow-up notes
                     <textarea name="evidenceReference" rows="2" maxlength="1200" placeholder="Reference relevant logs, screenshots, or follow-up work. Do not include passwords or sensitive credentials."></textarea>
                 </label>
+                <label class="form-field form-field-wide">Attach image evidence (optional)
+                    <input name="attachment" type="file" accept="image/*">
+                    <small>Images are compressed and saved only in this browser.</small>
+                </label>
                 <label class="form-field form-field-wide">Lessons learned / prevention
                     <textarea name="lessonsLearned" rows="2" maxlength="1200" placeholder="Preventive steps or improvements to consider"></textarea>
                 </label>
@@ -224,7 +225,7 @@
         </form>
     </dialog>
 
-    <script src="../js/kreezby-issue-reports.js"></script>
-    <script src="../js/it-incident-portal.js"></script>
+    <script src="../js/kreezby-issue-reports.js?v=20261203exercisereports"></script>
+    <script src="../js/it-incident-portal.js?v=20261203exercisereports"></script>
 </body>
 </html>

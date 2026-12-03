@@ -197,11 +197,17 @@
             stored = JSON.parse(localStorage.getItem(ACCOUNT_STORAGE_KEY) || '{}') || {};
         } catch (e) { /* ignore */ }
         var fromDatabase = databaseAdminAccounts();
+        var retiredDemoAdmins = { elena: 1, marco: 1, patricia: 1, jonas: 1 };
         if (fromDatabase) {
             var live = {};
             Object.keys(fromDatabase).forEach(function (id) {
                 live[id] = Object.assign({}, stored[id] || {}, fromDatabase[id]);
                 live[id].status = (stored[id] && stored[id].status) || 'active';
+            });
+            Object.keys(stored).forEach(function (id) {
+                if (!live[id] && !retiredDemoAdmins[id] && stored[id] && typeof stored[id] === 'object') {
+                    live[id] = stored[id];
+                }
             });
             return live;
         }
@@ -209,7 +215,6 @@
         Object.keys(SEED_ADMIN_ACCOUNTS).forEach(function (id) {
             merged[id] = Object.assign({}, SEED_ADMIN_ACCOUNTS[id], stored[id] || {});
         });
-        var retiredDemoAdmins = { elena: 1, marco: 1, patricia: 1, jonas: 1 };
         Object.keys(stored).forEach(function (id) {
             if (retiredDemoAdmins[id]) return;
             if (!merged[id]) merged[id] = stored[id];

@@ -89,13 +89,15 @@
     </main>
 </div>
 
-<script src="../js/kreezby-issue-reports.js?v=20261115admin"></script>
+<script src="../js/kreezby-issue-reports.js?v=20261203realincidents"></script>
 <script>
-function submitIssue(event, role) {
+async function submitIssue(event, role) {
     event.preventDefault();
     var form = event.target;
     var file = form.attachment && form.attachment.files && form.attachment.files[0];
-    if (window.KreezbyIssueReports) {
+    try {
+        if (!window.KreezbyIssueReports) throw new Error('The issue report service is unavailable. Refresh the page and try again.');
+        var attachment = await KreezbyIssueReports.prepareAttachment(file);
         KreezbyIssueReports.add({
             role: role,
             submittedBy: (form.fullName && form.fullName.value) || '',
@@ -104,15 +106,18 @@ function submitIssue(event, role) {
             reference: '',
             description: (form.description && form.description.value) || '',
             notes: (form.notes && form.notes.value) || '',
-            attachmentName: file ? file.name : '',
+            attachmentName: attachment.attachmentName,
+            attachmentDataUrl: attachment.attachmentDataUrl,
             status: 'New'
         });
+        alert('Issue sent successfully.');
+        window.location.href = 'admin.html';
+    } catch (error) {
+        alert(error && error.message ? error.message : 'The issue could not be sent. Please try again.');
     }
-    alert('Issue report sent to the head admin.');
-    window.location.href = 'admin.html';
 }
 </script>
-<script src="../js/admin-permissions.js?v=20261020menu"></script>
+<script src="../js/admin-permissions.js?v=20261203preserveaccounts"></script>
 <script src="../js/user-dropdown-nav.js?v=20261022menu5"></script>
 <script src="../js/admin-sidebar.js?v=20261115report"></script>
 <script src="../js/sidebar-toggle.js?v=20261010dash"></script>

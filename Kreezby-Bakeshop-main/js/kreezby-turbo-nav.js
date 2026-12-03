@@ -445,7 +445,7 @@
         window.__kreezbySalesWarm = true;
         var root = moduleRelativeRoot();
         loadScript(root + 'js/kreezby-sales-fake-admin.js?v=20260929areas', 'kreezby-sales-fake-admin-script-d', function () {
-            loadScript(root + 'js/kreezby-sales-data.js?v=20261025exp', 'kreezby-sales-data-script-d', function () {
+            loadScript(root + 'js/kreezby-sales-data.js?v=20261203permanentdata', 'kreezby-sales-data-script-d', function () {
                 loadScript(root + 'js/sales-sheet-editor.js?v=20261008sls', 'kreezby-sales-sheet-editor-script', function () {
                     loadScript(root + 'js/sales-list-renderer.js?v=20261104total', 'kreezby-sales-list-renderer-script-act', function () {
                         if (window.KreezbySales && typeof window.KreezbySales.load === 'function') {
@@ -560,7 +560,7 @@
         }
 
         function loadAdminStaffData() {
-            loadScript(root + 'js/kreezby-sales-data.js?v=20261025exp', 'kreezby-sales-data-script-d', loadRenderer);
+            loadScript(root + 'js/kreezby-sales-data.js?v=20261203permanentdata', 'kreezby-sales-data-script-d', loadRenderer);
         }
 
         if (isAdmin || wantsRouteSheet) {
@@ -661,7 +661,7 @@
         syncDashboardBodyClass(frame);
         syncPurchaseOrderTheme();
         markTurboLinks(frame);
-        loadScript(moduleRelativeRoot() + 'js/kreezby-seed-portal-data.js?v=20261005rnote', 'kreezby-seed-portal-data-script', function () {
+        loadScript(moduleRelativeRoot() + 'js/kreezby-seed-portal-data.js?v=20261203permanentdata', 'kreezby-seed-portal-data-script', function () {
             if (window.KreezbyPortalSeed) window.KreezbyPortalSeed.apply();
             activatePageScripts();
             ensurePageStyles();

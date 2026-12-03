@@ -170,10 +170,8 @@
     function applyRealAccountSeed() {
         var fresh = JSON.parse(JSON.stringify(DEFAULT_USERS));
         saveJson(USERS_KEY, fresh);
-        saveJson(LOGIN_HISTORY_KEY, []);
         try {
             localStorage.setItem(USERS_SEED_VERSION_KEY, USERS_SEED_VERSION);
-            localStorage.removeItem('kreezby_admin_accounts');
         } catch (e) { /* ignore */ }
         return fresh;
     }
@@ -250,16 +248,16 @@
                 users[bucket] = JSON.parse(JSON.stringify(DEFAULT_USERS[bucket]));
             }
         });
-        if (!hasMongoAccounts(users.staff) && !usesOfficialStaff(users.staff)) {
+        if (!window.KREEZBY_LOCAL_ONLY && !hasMongoAccounts(users.staff) && !usesOfficialStaff(users.staff)) {
             users.staff = JSON.parse(JSON.stringify(DEFAULT_USERS.staff));
             saveJson(USERS_KEY, users);
         }
         mergeMissingRetailers(users);
-        if (users.wholesalers && users.wholesalers.length) {
+        if (!window.KREEZBY_LOCAL_ONLY && users.wholesalers && users.wholesalers.length) {
             users.wholesalers = [];
             saveJson(USERS_KEY, users);
         }
-        if (!hasMongoAccounts(users.customers) && importedCustomerList(users.customers)) {
+        if (!window.KREEZBY_LOCAL_ONLY && !hasMongoAccounts(users.customers) && importedCustomerList(users.customers)) {
             users.customers = JSON.parse(JSON.stringify(DEFAULT_USERS.customers));
             saveJson(USERS_KEY, users);
         } else {
@@ -592,36 +590,134 @@
         });
     }
 
-    var BACKUP_KEYS = [
-        'kreezby_data_dictionary_v1',
-        'kreezbyOrders',
-        'kreezby-po-orders-v1',
-        'kreezby-issue-reports-v1',
-        'kreezby_maintenance_users',
-        'kreezby_admin_permissions',
-        'kreezby_staff_permissions',
-        'kreezby_login_history',
-        'kreezbyNotifications'
-    ];
+    var BACKUP_KEY_PATTERN = /^kreezby[A-Za-z0-9_-]{0,120}$/;
+    var LOCAL_ONLY_BACKUP_KEYS = {
+        kreezby_session: true,
+        kreezbySidebarCollapsed: true,
+        kreezbyOpenOrdersAfterCheckout: true,
+        kreezbyLatestOrderNumber: true,
+        kreezby_retailer_home: true,
+        kreezby_wholesaler_home: true,
+        kreezby_admin_delivery_nav_v1: true,
+        kreezby_staff_delivery_nav_v1: true
+    };
+
+    function isBackupKey(key) {
+        return BACKUP_KEY_PATTERN.test(key) && !LOCAL_ONLY_BACKUP_KEYS[key];
+    }
 
     function exportBackup() {
         var payload = { exportedAt: new Date().toISOString(), records: {} };
-        BACKUP_KEYS.forEach(function (key) {
+        for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (!key || !isBackupKey(key)) continue;
             var raw = localStorage.getItem(key);
             if (raw != null) payload.records[key] = raw;
-        });
+        }
         return payload;
     }
 
-    function restoreBackup(payload) {
-        if (!payload || !payload.records || typeof payload.records !== 'object') {
-            return { ok: false, message: 'That file is not a Kreezby backup.' };
+    function getBackupRecords(payload) {
+        if (!payload || typeof payload !== 'object') return null;
+        if (payload.records && typeof payload.records === 'object' && !Array.isArray(payload.records)) {
+            return payload.records;
         }
-        Object.keys(payload.records).forEach(function (key) {
-            if (BACKUP_KEYS.indexOf(key) === -1) return;
-            localStorage.setItem(key, payload.records[key]);
+        if (payload.items && typeof payload.items === 'object' && !Array.isArray(payload.items)) {
+            return payload.items;
+        }
+        if (Array.isArray(payload)) {
+            var records = {};
+            payload.forEach(function (row) {
+                if (row && typeof row._id === 'string' && typeof row.value === 'string') {
+                    records[row._id] = row.value;
+                }
+            });
+            return records;
+        }
+        return null;
+    }
+
+    function getSalesRoutePayload(payload) {
+        if (!Array.isArray(payload)) return null;
+        var metadata = null;
+        var reports = [];
+        payload.forEach(function (row) {
+            if (!row || typeof row !== 'object') return;
+            if (row._id === '_meta') {
+                metadata = row;
+                return;
+            }
+            var report = Object.assign({}, row);
+            if (!report.id && report._id != null) report.id = String(report._id);
+            delete report._id;
+            delete report.updatedAt;
+            if (report.id) reports.push(report);
         });
-        return { ok: true, message: 'Backup restored. Reload the page to see the saved records.' };
+        if (!metadata || !reports.length) return null;
+        return {
+            importedAt: metadata.importedAt || null,
+            dateRange: metadata.dateRange || null,
+            sources: metadata.sources || {},
+            note: metadata.note || '',
+            isTestData: !!metadata.isTestData,
+            adminOnly: !!metadata.adminOnly,
+            dataset: metadata.dataset || '',
+            dailyReports: reports,
+            sales: []
+        };
+    }
+
+    function restoreBackup(payload) {
+        var records = getBackupRecords(payload);
+        var updates = [];
+        var rejected = 0;
+        var routePayload = getSalesRoutePayload(payload);
+        if (records) {
+            Object.keys(records).forEach(function (key) {
+                var value = records[key];
+                if (!isBackupKey(key) || typeof value !== 'string' || value.length > 12 * 1024 * 1024) {
+                    rejected++;
+                    return;
+                }
+                updates.push({ key: key, value: value });
+            });
+        }
+        if (routePayload) {
+            updates.push({ key: 'kreezby-sales-route-import-v1', value: JSON.stringify(routePayload) });
+        }
+        if (!updates.length) {
+            return { ok: false, message: 'No valid Kreezby records were found in that file.' };
+        }
+
+        updates.forEach(function (update) {
+            update.previous = localStorage.getItem(update.key);
+        });
+        var applied = 0;
+        try {
+            for (; applied < updates.length; applied++) {
+                localStorage.setItem(updates[applied].key, updates[applied].value);
+            }
+        } catch (error) {
+            var rollbackFailed = false;
+            for (var i = applied - 1; i >= 0; i--) {
+                try {
+                    if (updates[i].previous == null) localStorage.removeItem(updates[i].key);
+                    else localStorage.setItem(updates[i].key, updates[i].previous);
+                } catch (rollbackError) {
+                    rollbackFailed = true;
+                }
+            }
+            var reason = error && error.message ? ': ' + error.message : '.';
+            return {
+                ok: false,
+                message: 'Could not restore the data' + reason + (rollbackFailed ? ' Some records may need manual recovery.' : ' No imported changes were kept.')
+            };
+        }
+
+        return {
+            ok: true,
+            message: 'Restored ' + updates.length + ' data records.' + (rejected ? ' Skipped ' + rejected + ' invalid records.' : '') + ' Reload the page to see the saved data.'
+        };
     }
 
     function getAccountCounts() {

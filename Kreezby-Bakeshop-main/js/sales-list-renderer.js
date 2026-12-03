@@ -308,6 +308,7 @@
         '<span class="sheet-brand">Kreezby Philippines</span>' +
         '<span class="sheet-meta"><strong>AREA:</strong> ' + esc(report.areaLabel) + '</span>' +
         '<span class="sheet-meta"><strong>DATE:</strong> ' + esc(report.reportDate) + '</span>' +
+        (report.isDemoData ? '<span class="sheet-meta" style="color:#9a6700;font-weight:700;">DEMO DATA</span>' : '') +
         '<span class="sheet-meta"><strong>RECORDED:</strong> ' + recordedCount + ' of ' + lineNo + ' shops</span>' +
         '<button type="button" class="btn-call-to-action sheet-edit-btn" data-edit-report="' + esc(report.id) + '" style="margin-left:auto;font-size:11px;">Edit sheet</button>' +
         '<button type="button" class="btn-call-to-action sheet-delete-btn" data-delete-report="' + esc(report.id) + '" style="font-size:11px;background:#fff;color:#b91c1c;border:1px solid #fca5a5;">Delete sheet</button>' +
@@ -909,7 +910,8 @@
         var s = api.getImportSummary();
         badge.textContent =
           s.total + ' location entries · ' + filterMeta.months.length + ' months · ' +
-          api.getDailyReports().length + ' route sheets';
+          api.getDailyReports().length + ' route sheets' +
+          (api.isTestData && api.isTestData() ? ' · INCLUDES DEMO DATA' : '');
       }
     }
 

@@ -109,7 +109,9 @@
             }
             detail.innerHTML =
                 '<span class="support-card-kicker">' + escapeHtml(row.id) + '</span>' +
-                '<h3>' + escapeHtml(row.issueType) + '</h3>' +
+                '<h3>' + escapeHtml(row.issueType) +
+                    (row.isTrainingExercise ? ' <span class="report-exercise-badge">TRAINING EXERCISE</span>' : '') + '</h3>' +
+                (row.isTrainingExercise ? '<p class="report-exercise-note">Fictional exercise record only. No live attack or real data was involved.</p>' : '') +
                 '<p><strong>' + escapeHtml(row.submittedBy) + '</strong> · ' + escapeHtml(row.role) + '</p>' +
                 (row.accountName && row.accountName !== row.submittedBy ? '<p>Sent from account: ' + escapeHtml(row.accountName) + '</p>' : '') +
                 '<p>' + escapeHtml(row.contact) + '</p>' +
@@ -150,7 +152,8 @@
             tbody.innerHTML = visible.map(function (row) {
                 return '<tr tabindex="0" data-id="' + escapeHtml(row.id) + '"' + (row.id === selectedId ? ' class="is-selected"' : '') + ' style="cursor:pointer;">' +
                     '<td>' + escapeHtml(row.id) + '</td>' +
-                    '<td>' + escapeHtml(row.issueType) + '</td>' +
+                    '<td>' + escapeHtml(row.issueType) +
+                        (row.isTrainingExercise ? '<br><span class="report-exercise-badge">TRAINING EXERCISE</span>' : '') + '</td>' +
                     '<td>' + escapeHtml(row.submittedBy) + '</td>' +
                     '<td>' + escapeHtml(row.role) + '</td>' +
                     '<td><span class="' + statusClass(row.status) + '">' + escapeHtml(row.status) + '</span></td>' +

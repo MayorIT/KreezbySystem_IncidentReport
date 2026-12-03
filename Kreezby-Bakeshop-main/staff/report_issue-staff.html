@@ -92,13 +92,15 @@
         </div>
     </div>
 </div>
-<script src="../js/kreezby-issue-reports.js?v=20260924c"></script>
+<script src="../js/kreezby-issue-reports.js?v=20261203realincidents"></script>
 <script>
-function submitIssue(event, role) {
+async function submitIssue(event, role) {
     event.preventDefault();
     var form = event.target;
     var file = form.attachment && form.attachment.files && form.attachment.files[0];
-    if (window.KreezbyIssueReports) {
+    try {
+        if (!window.KreezbyIssueReports) throw new Error('The issue report service is unavailable. Refresh the page and try again.');
+        var attachment = await KreezbyIssueReports.prepareAttachment(file);
         KreezbyIssueReports.add({
             role: role,
             submittedBy: (form.fullName && form.fullName.value.trim()) || '',
@@ -108,11 +110,15 @@ function submitIssue(event, role) {
             reference: '',
             description: (form.description && form.description.value) || '',
             notes: (form.steps && form.steps.value) || '',
-            attachmentName: file ? file.name : '',
+            attachmentName: attachment.attachmentName,
+            attachmentDataUrl: attachment.attachmentDataUrl,
             status: 'New'
         });
+        alert('Issue sent successfully.');
+        window.location.href = 'staff.html';
+    } catch (error) {
+        alert(error && error.message ? error.message : 'The issue could not be sent. Please try again.');
     }
-    window.location.href = 'staff.html';
 }
 </script>
 <script src="../js/staff-permissions.js?v=20261022menu4"></script>
