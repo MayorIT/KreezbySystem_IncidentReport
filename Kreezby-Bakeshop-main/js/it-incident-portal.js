@@ -4,7 +4,7 @@
     var session = readSession();
     var identity = String(session.identity || session.userName || '').toLowerCase().replace(/[\s_-]/g, '');
     if (session.accountType !== 'IT Support' && identity.indexOf('itkreezby') !== 0) {
-        window.location.replace('../auth/log_in.html');
+        window.location.replace('login.html');
         return;
     }
 
@@ -192,7 +192,7 @@
         empty.querySelector('strong').textContent = all.length && !visible.length ? 'No matching reports' : 'No incident reports yet';
         empty.querySelector('p').textContent = all.length && !visible.length
             ? 'Try another search or clear the selected filters.'
-            : 'New reports from your team will appear here. You can also create a report to document an incident.';
+            : 'Create a report to document an incident. Reports stay in this browser and are not shared across devices.';
 
         var selected = null;
         visible.forEach(function (report) {
@@ -351,7 +351,7 @@
             showToast('Could not clear the local session. Please close this browser window.', true);
             return;
         }
-        window.location.replace('../auth/log_in.html');
+        window.location.replace('login.html');
     });
 
     document.getElementById('incident-search').addEventListener('input', function (event) {
