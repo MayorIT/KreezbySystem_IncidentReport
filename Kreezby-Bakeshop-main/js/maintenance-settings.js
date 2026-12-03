@@ -230,8 +230,18 @@
     function getUsers() {
         var seeded = '';
         try { seeded = localStorage.getItem(USERS_SEED_VERSION_KEY) || ''; } catch (e) { seeded = ''; }
+        var hasSavedUsers = false;
+        try { hasSavedUsers = localStorage.getItem(USERS_KEY) !== null; } catch (e1) { /* storage may be blocked */ }
         var users = renameOwnerDisplay(loadJson(USERS_KEY, DEFAULT_USERS));
         if (seeded !== USERS_SEED_VERSION || hasRetiredDemoAccounts(users)) {
+            if (window.KREEZBY_LOCAL_ONLY && hasSavedUsers) {
+                Object.keys(DEFAULT_USERS).forEach(function (bucket) {
+                    if (!Array.isArray(users[bucket])) users[bucket] = JSON.parse(JSON.stringify(DEFAULT_USERS[bucket]));
+                });
+                saveJson(USERS_KEY, users);
+                try { localStorage.setItem(USERS_SEED_VERSION_KEY, USERS_SEED_VERSION); } catch (e2) { /* keep local records */ }
+                return withDictionaryFields(users);
+            }
             return withDictionaryFields(applyRealAccountSeed());
         }
         Object.keys(DEFAULT_USERS).forEach(function (bucket) {
@@ -556,6 +566,10 @@
     }
 
     function publishAccount(bucket, record) {
+        if (window.KREEZBY_LOCAL_ONLY) {
+            if (record) delete record.fromMongo;
+            return Promise.resolve({ ok: true, localOnly: true, account: record });
+        }
         if (location.protocol === 'file:' || !window.fetch) {
             return Promise.resolve({ ok: false, skipped: true });
         }
@@ -662,7 +676,7 @@
     // Blocking request only when this browser has no database accounts yet (first visit);
     // otherwise refresh in the background so pages are not held up by the network.
     function pullAccountsNow() {
-        if (location.protocol === 'file:') return;
+        if (location.protocol === 'file:' || window.KREEZBY_LOCAL_ONLY) return;
         var stamp = 0;
         try { stamp = Number(sessionStorage.getItem(ACCOUNTS_STAMP_KEY) || 0); } catch (e) { stamp = 0; }
         if (stamp && Date.now() - stamp < 60000) return;

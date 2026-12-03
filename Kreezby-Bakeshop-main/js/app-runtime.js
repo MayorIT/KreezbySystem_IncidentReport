@@ -283,6 +283,62 @@
   }
 
   function mongoLogin(identity, password, attempt) {
+    if (window.KREEZBY_LOCAL_ONLY) {
+      var users = window.KreezbyMaintenanceSettings
+        ? KreezbyMaintenanceSettings.getUsers()
+        : {};
+      users = users && typeof users === 'object' ? users : {};
+      var normalized = normalizeLoginKey(identity);
+      var alias = LOGIN_ALIASES[normalized];
+      var normalizedNames = [normalized];
+      if (alias && alias.userName) normalizedNames.push(normalizeLoginKey(alias.userName));
+      var buckets = ['admins', 'staff', 'retailers', 'customers'];
+      var account = null;
+      for (var bucketIndex = 0; bucketIndex < buckets.length && !account; bucketIndex++) {
+        var rows = Array.isArray(users[buckets[bucketIndex]]) ? users[buckets[bucketIndex]] : [];
+        for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+          var row = rows[rowIndex] || {};
+          var keys = [row.email, row.username, row.user_id, row.id, row.name, row.contact];
+          if (keys.some(function (value) {
+            return value && normalizedNames.indexOf(normalizeLoginKey(value)) !== -1;
+          })) {
+            account = row;
+            break;
+          }
+        }
+      }
+      if (!account) return Promise.resolve({ ok: false, status: 404, error: 'Account is not saved in this browser.' });
+      if (account.active === false) return Promise.resolve({ ok: false, status: 403, error: 'This account is deactivated.' });
+
+      var credentials = loadJsonSafe('kreezbyAuthCredentials', {});
+      var credentialKeys = [normalized, normalizeLoginKey(account.username), normalizeLoginKey(account.email)].filter(Boolean);
+      var credential = null;
+      if (credentials && typeof credentials === 'object') {
+        credentialKeys.some(function (key) {
+          if (credentials[key]) {
+            credential = credentials[key];
+            return true;
+          }
+          return false;
+        });
+      }
+      var expectedPassword = String(account.temporaryPassword || account.password ||
+        (credential && credential.password) || '');
+      if (!expectedPassword || expectedPassword !== String(password || '')) {
+        return Promise.resolve({ ok: false, status: 401, error: 'The local password is incorrect or unavailable.' });
+      }
+
+      var resolved = window.KreezbyMaintenanceSettings
+        ? KreezbyMaintenanceSettings.findUserByIdentity(identity)
+        : null;
+      var accountType = account.accountType || (alias && alias.accountType) ||
+        (resolved && resolved.accountType) || 'Customer';
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        account: Object.assign({}, account, { accountType: accountType })
+      });
+    }
     if (!window.fetch) return Promise.resolve(null);
     attempt = attempt || 0;
     return fetch('/api/login', {

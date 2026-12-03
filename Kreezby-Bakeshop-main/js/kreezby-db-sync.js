@@ -4,6 +4,7 @@
  * Login session and sidebar layout stay on this browser only.
  */
 (function () {
+  window.KREEZBY_LOCAL_ONLY = true;
 
   // Installable app: the manifest and the service worker are added on every page.
   (function installableApp() {
@@ -38,6 +39,7 @@
 
   // Browser errors are reported to the server error log (at most 5 per page).
   (function reportErrors() {
+    if (window.KREEZBY_LOCAL_ONLY) return;
     if (window.__kzErrReport) return;
     window.__kzErrReport = true;
     var sent = 0;
@@ -62,6 +64,7 @@
   // Every request to this site's API carries the signed-in account's session token, so the
   // server can check who is asking (guests get public data only).
   (function attachSessionToken() {
+    if (window.KREEZBY_LOCAL_ONLY) return;
     if (window.__kzTokenPatched) return;
     window.__kzTokenPatched = true;
     function token() {
@@ -534,7 +537,7 @@
   var LOCAL_HOST = (hostName === "localhost" || hostName === "127.0.0.1" || hostName === "[::1]");
   var OFF_SERVER = LOCAL_HOST && location.port && location.port !== "3000";
   if (OFF_SERVER) LIVE_API = "http://" + (hostName === "[::1]" ? "localhost" : hostName) + ":3000";
-  if (OFF_SERVER || hostName.endsWith("github.io") || hostName.endsWith("githubusercontent.com")) {
+  if (!window.KREEZBY_LOCAL_ONLY && (OFF_SERVER || hostName.endsWith("github.io") || hostName.endsWith("githubusercontent.com"))) {
     var nativeOpen = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (method, url) {
       var args = Array.prototype.slice.call(arguments);
@@ -550,6 +553,7 @@
     }
   }
 
+  if (window.KREEZBY_LOCAL_ONLY) return;
   // Staff/admin online status (heartbeat + "Active" strip in the inbox).
   (function loadPresence() {
     if (!/\/(staff|staff_names|admin|admin_names|head_admin|retailer)\//i.test(location.pathname || "")) return;
@@ -1383,6 +1387,7 @@
 
 (function () {
   "use strict";
+  if (window.KREEZBY_LOCAL_ONLY) return;
 
   function money(value) {
     var number = Number(value);

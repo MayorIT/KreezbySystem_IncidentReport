@@ -268,6 +268,15 @@
     function tryUnlock(password) {
         if (busy) return;
         if (!password) { setError('Enter your password.'); return; }
+        if (window.KREEZBY_LOCAL_ONLY) {
+            var localSession = session() || {};
+            var localPassword = window.KreezbyMaintenanceSettings
+                ? KreezbyMaintenanceSettings.getPasswordForIdentity(localSession.identity, localSession.userName)
+                : '';
+            if (localPassword && localPassword === password) unlockedHere();
+            else setError('The local password is incorrect or unavailable.');
+            return;
+        }
         var t = token();
         if (!t) { endSession(); return; }
         busy = true;

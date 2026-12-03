@@ -1,7 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
-const { MongoClient } = require("mongodb");
 const QRCode = require("qrcode");
 require("dotenv").config();
 
@@ -29,78 +28,7 @@ function isSharedKey(key) {
 const app = express();
 let cache = {};
 let mongoReady = false;
-
-function createMongoClient() {
-  if (!process.env.MONGODB_URI) return null;
-  // One local server and a few people in the shop at once, talking to a
-  // 3-member Atlas set. Five warm sockets stay open so a quiet stretch does
-  // not drop the link. Twenty is enough if several pages save together.
-  // (5 pool + 2 monitoring) x 3 members is about 21 connections on the cluster.
-  return new MongoClient(process.env.MONGODB_URI, {
-    minPoolSize: 5,
-    maxPoolSize: 20,
-    maxIdleTimeMS: 10 * 60 * 1000,
-    connectTimeoutMS: 10000,
-    socketTimeoutMS: 30000,
-    serverSelectionTimeoutMS: 10000,
-    heartbeatFrequencyMS: 10000,
-    // Windows Node races IPv6 and IPv4. Atlas closes the IPv6 handshake,
-    // which showed up as a TLS internal error. Stay on IPv4.
-    autoSelectFamily: false,
-    family: 4,
-  });
-}
-
-let client = createMongoClient();
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function resetClient() {
-  if (client) {
-    try {
-      await client.close();
-    } catch (error) {
-      /* The failed client may already be closed. */
-    }
-  }
-  client = createMongoClient();
-}
-
-async function activateMongo() {
-  if (!client) throw new Error("Missing MONGODB_URI in .env");
-  await client.connect();
-  await client.db(DB_NAME).command({ ping: 1 });
-  if (!mongoReady) {
-    await ensureSalesList();
-    await refreshCache();
-    await ensureCustomerOrders();
-    if (cache.kreezby_maintenance_users) {
-      await syncAccountCollections(cache.kreezby_maintenance_users);
-    }
-    mongoReady = true;
-    console.log("MongoDB connected");
-  }
-}
-
-async function maintainMongo() {
-  let failures = 0;
-  for (;;) {
-    try {
-      await activateMongo();
-      failures = 0;
-      await sleep(15000);
-    } catch (error) {
-      mongoReady = false;
-      failures += 1;
-      const wait = Math.min(2000 * (2 ** Math.min(failures - 1, 4)), 30000);
-      console.error("MongoDB unavailable. Retrying in " + Math.round(wait / 1000) + "s. " + error.message);
-      await resetClient();
-      await sleep(wait);
-    }
-  }
-}
+let client = null;
 
 const ACCOUNT_COLLECTIONS = {
   admins: "admin_accounts",
@@ -326,7 +254,7 @@ app.use("/api", (req, res, next) => {
 
 function databaseReady(res) {
   if (mongoReady) return true;
-  res.status(503).json({ ok: false, error: "Database is reconnecting." });
+  res.status(410).json({ ok: false, error: "This feature is unavailable in browser-local mode." });
   return false;
 }
 
@@ -411,7 +339,7 @@ function loginKey(value) {
 
 app.post("/api/login", async (req, res) => {
   if (!mongoReady) {
-    res.status(503).json({ ok: false, error: "Database is reconnecting." });
+    res.status(410).json({ ok: false, error: "Sign in through the browser-local account list." });
     return;
   }
   try {
@@ -1133,11 +1061,7 @@ async function main() {
   listenOn("127.0.0.1");
   listenOn("::1");
   console.log("Open http://localhost:" + PORT + "/auth/start.html");
-  if (!process.env.MONGODB_URI) {
-    console.error("Missing MONGODB_URI in .env. The site is still available. Shared shop data stays in this browser.");
-    return;
-  }
-  await maintainMongo();
+  console.log("Browser-local mode enabled. Shared database connections are disabled.");
 }
 
 main().catch((error) => {

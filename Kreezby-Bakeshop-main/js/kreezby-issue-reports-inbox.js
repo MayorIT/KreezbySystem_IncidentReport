@@ -103,7 +103,7 @@
                 : allRows;
             tbody.innerHTML = rows.map(function (row) {
                 var selected = row.id === selectedId ? ' is-selected' : '';
-                return '<tr class="' + selected.trim() + '" data-issue-id="' + escapeHtml(row.id) + '">' +
+                return '<tr class="' + selected.trim() + '" data-issue-id="' + escapeHtml(row.id) + '" tabindex="0" role="button" aria-label="View report ' + escapeHtml(row.id) + '">' +
                     '<td>' + escapeHtml(row.id) + '</td>' +
                     '<td>' + escapeHtml(row.role) + '</td>' +
                     '<td>' + escapeHtml(row.submittedBy) + '</td>' +
@@ -126,19 +126,32 @@
             rows.forEach(function (item) { if (item.id === id) row = item; });
             if (!row || !detail) return;
             selectedId = id;
+            function detailField(label, value) {
+                if (value == null || String(value).trim() === '') return '';
+                return '<p><strong>' + escapeHtml(label) + ':</strong><br>' + escapeHtml(value) + '</p>';
+            }
             detail.innerHTML =
                 '<span class="support-card-kicker">' + escapeHtml(row.role) + '</span>' +
                 '<h2>' + escapeHtml(row.id) + '</h2>' +
                 '<div class="issue-meta">' +
                     '<p><strong>Received:</strong> ' + escapeHtml(KreezbyIssueReports.formatReceived(row.submittedAt)) + '</p>' +
+                    detailField('Detected', row.detectedAt) +
                     '<p><strong>Issue:</strong> ' + escapeHtml(row.issueType) + '</p>' +
                     '<p><strong>From:</strong> ' + escapeHtml(row.submittedBy) + '</p>' +
                     '<p><strong>Contact:</strong> ' + escapeHtml(row.contact || '—') + '</p>' +
                     '<p><strong>Reference:</strong> ' + escapeHtml(row.reference) + '</p>' +
                     '<p><strong>Priority:</strong> ' + escapeHtml(row.priority) + '</p>' +
-                    '<p><strong>Description:</strong><br>' + escapeHtml(row.description || '—') + '</p>' +
-                    (row.notes ? '<p><strong>Notes:</strong><br>' + escapeHtml(row.notes) + '</p>' : '') +
-                    (row.attachmentName ? '<p><strong>Attachment:</strong> ' + escapeHtml(row.attachmentName) + '</p>' : '') +
+                    detailField('Affected system', row.affectedSystem) +
+                    detailField('Affected users', row.affectedUsers) +
+                    detailField('Detection method', row.detectionMethod) +
+                    detailField('Description', row.description || '—') +
+                    detailField('Business impact', row.impact) +
+                    detailField('Response actions', row.responseActions || row.notes) +
+                    detailField('Root cause', row.rootCause) +
+                    detailField('Recovery actions', row.recoveryActions) +
+                    detailField('Evidence / follow-up', row.evidenceReference || row.attachmentName) +
+                    detailField('Lessons learned', row.lessonsLearned) +
+                    detailField('Additional notes', row.notes && row.responseActions ? row.notes : '') +
                 '</div>' +
                 '<label class="issue-status-label" for="issue-status-select">Update status</label>' +
                 '<select class="issue-status-select" id="issue-status-select">' +
@@ -169,6 +182,14 @@
         tbody.addEventListener('click', function (event) {
             var tr = event.target.closest('tr[data-issue-id]');
             if (!tr) return;
+            showDetail(tr.getAttribute('data-issue-id'));
+        });
+
+        tbody.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            var tr = event.target.closest('tr[data-issue-id]');
+            if (!tr) return;
+            event.preventDefault();
             showDetail(tr.getAttribute('data-issue-id'));
         });
 

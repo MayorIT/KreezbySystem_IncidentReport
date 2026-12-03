@@ -115,7 +115,17 @@
                 '<p>' + escapeHtml(row.contact) + '</p>' +
                 '<p>Priority: ' + escapeHtml(row.priority) + '</p>' +
                 (row.reference && row.reference !== '—' ? '<p>Reference: ' + escapeHtml(row.reference) + '</p>' : '') +
+                (row.detectedAt ? '<p>Detected: ' + escapeHtml(KreezbyIssueReports.formatReceived(row.detectedAt)) + '</p>' : '') +
+                (row.affectedSystem ? '<p>Affected system: ' + escapeHtml(row.affectedSystem) + '</p>' : '') +
+                (row.affectedUsers ? '<p>Affected users: ' + escapeHtml(row.affectedUsers) + '</p>' : '') +
+                (row.detectionMethod ? '<p>Detection method: ' + escapeHtml(row.detectionMethod) + '</p>' : '') +
                 '<p>' + escapeHtml(row.description) + '</p>' +
+                (row.impact ? '<p><strong>Business impact:</strong><br>' + escapeHtml(row.impact) + '</p>' : '') +
+                (row.responseActions ? '<p><strong>Response actions:</strong><br>' + escapeHtml(row.responseActions) + '</p>' : '') +
+                (row.rootCause ? '<p><strong>Root cause:</strong><br>' + escapeHtml(row.rootCause) + '</p>' : '') +
+                (row.recoveryActions ? '<p><strong>Recovery actions:</strong><br>' + escapeHtml(row.recoveryActions) + '</p>' : '') +
+                (row.evidenceReference ? '<p><strong>Evidence / follow-up:</strong><br>' + escapeHtml(row.evidenceReference) + '</p>' : '') +
+                (row.lessonsLearned ? '<p><strong>Lessons learned:</strong><br>' + escapeHtml(row.lessonsLearned) + '</p>' : '') +
                 (row.notes ? '<p>' + escapeHtml(row.notes) + '</p>' : '') +
                 '<p>Received ' + escapeHtml(KreezbyIssueReports.formatReceived(row.submittedAt)) + '</p>' +
                 '<div class="form-actions">' +
@@ -160,7 +170,10 @@
                 }
                 tr.addEventListener('click', choose);
                 tr.addEventListener('keydown', function (event) {
-                    if (event.key === 'Enter') choose();
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        choose();
+                    }
                 });
             });
         }

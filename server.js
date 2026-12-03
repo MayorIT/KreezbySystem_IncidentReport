@@ -3,7 +3,6 @@ const path = require("path");
 const https = require("https");
 const dns = require("dns");
 const express = require("express");
-const { MongoClient } = require("mongodb");
 const QRCode = require("qrcode");
 require("dotenv").config();
 const crypto = require("crypto");
@@ -51,44 +50,7 @@ let stateVersion = 0;
 let lastDocCount = null;
 let cache = {};
 let mongoReady = false;
-
-function createMongoClient() {
-  if (!process.env.MONGODB_URI) return null;
-  // One local server and a few people in the shop at once, talking to a
-  // 3-member Atlas set. Five warm sockets stay open so a quiet stretch does
-  // not drop the link. Twenty is enough if several pages save together.
-  // (5 pool + 2 monitoring) x 3 members is about 21 connections on the cluster.
-  return new MongoClient(process.env.MONGODB_URI, {
-    minPoolSize: SERVERLESS ? 0 : 5,
-    maxPoolSize: SERVERLESS ? 5 : 20,
-    maxIdleTimeMS: SERVERLESS ? 60 * 1000 : 10 * 60 * 1000,
-    connectTimeoutMS: 10000,
-    socketTimeoutMS: 30000,
-    serverSelectionTimeoutMS: 10000,
-    heartbeatFrequencyMS: 10000,
-    // Windows Node races IPv6 and IPv4. Atlas closes the IPv6 handshake,
-    // which showed up as a TLS internal error. Stay on IPv4.
-    autoSelectFamily: false,
-    family: 4,
-  });
-}
-
-let client = createMongoClient();
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function resetClient() {
-  if (client) {
-    try {
-      await client.close();
-    } catch (error) {
-      /* The failed client may already be closed. */
-    }
-  }
-  client = createMongoClient();
-}
+let client = null;
 
 // One-time data reset (2026-10-23): removes the 9 demo customers (keeps Mark Cruz) and zeroes the
 // demo orders, purchasing, stock and sales. Runs once per database; backup in backup_20261023_*.
@@ -474,42 +436,6 @@ async function runOneTimeReset() {
     await reset.runRestoreMarkOnce(client.db(DB_NAME), log);
   } catch (error) {
     console.error("[reset] One-time data reset failed: " + error.message);
-  }
-}
-
-async function activateMongo() {
-  if (!client) throw new Error("Missing MONGODB_URI in .env");
-  await client.connect();
-  await client.db(DB_NAME).command({ ping: 1 });
-  if (!mongoReady) {
-    await runOneTimeReset();
-    await ensureSalesList();
-    await refreshCache();
-    await backfillMirrors();
-    await ensureCustomerOrders();
-    if (cache.kreezby_maintenance_users) {
-      await syncAccountCollections(cache.kreezby_maintenance_users);
-    }
-    mongoReady = true;
-    console.log("MongoDB connected");
-  }
-}
-
-async function maintainMongo() {
-  let failures = 0;
-  for (;;) {
-    try {
-      await activateMongo();
-      failures = 0;
-      await sleep(15000);
-    } catch (error) {
-      mongoReady = false;
-      failures += 1;
-      const wait = Math.min(2000 * (2 ** Math.min(failures - 1, 4)), 30000);
-      console.error("MongoDB unavailable. Retrying in " + Math.round(wait / 1000) + "s. " + error.message);
-      await resetClient();
-      await sleep(wait);
-    }
   }
 }
 
@@ -1115,7 +1041,7 @@ app.use("/api", (req, res, next) => {
 
 function databaseReady(res) {
   if (mongoReady) return true;
-  res.status(503).json({ ok: false, error: "Database is reconnecting." });
+  res.status(410).json({ ok: false, error: "This feature is unavailable in browser-local mode." });
   return false;
 }
 
@@ -1123,8 +1049,7 @@ app.get("/api/health", async (req, res) => {
   if (!databaseReady(res)) return;
   try {
     await client.db(DB_NAME).command({ ping: 1 });
-    let cluster = "";
-    try { cluster = new URL(String(process.env.MONGODB_URI || "").replace(/^mongodb(\+srv)?:/, "http:")).hostname; } catch (e) { cluster = ""; }
+    const cluster = "";
     res.json({ ok: true, database: DB_NAME, cluster, records: Object.keys(cache).length });
   } catch (error) {
     res.status(503).json({ ok: false, error: error.message });
@@ -1765,7 +1690,7 @@ function noteLoginFailure(req, identity) {
 
 app.post("/api/login", async (req, res) => {
   if (!mongoReady) {
-    res.status(503).json({ ok: false, error: "Database is reconnecting." });
+    res.status(410).json({ ok: false, error: "Sign in through the browser-local account list." });
     return;
   }
   try {
@@ -3053,7 +2978,7 @@ function smtpConfig() {
 }
 
 function otpSecret() {
-  return String(process.env.OTP_SECRET || process.env.PAYMONGO_WEBHOOK_SECRET || process.env.MONGODB_URI || "kreezby-otp");
+  return String(process.env.OTP_SECRET || process.env.PAYMONGO_WEBHOOK_SECRET || "kreezby-otp");
 }
 
 function otpHash(customerId, code) {
@@ -3829,11 +3754,7 @@ async function main() {
   listenOn("127.0.0.1");
   listenOn("::1");
   console.log("Open http://localhost:" + PORT + "/auth/start.html");
-  if (!process.env.MONGODB_URI) {
-    console.error("Missing MONGODB_URI in .env. The site is still available. Shared shop data stays in this browser.");
-    return;
-  }
-  await maintainMongo();
+  console.log("Browser-local mode enabled. Shared database connections are disabled.");
 }
 
 if (require.main === module && !SERVERLESS) {
