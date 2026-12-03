@@ -307,6 +307,15 @@
           }
         }
       }
+      if (!account && alias && alias.accountType === 'IT Support') {
+        account = {
+          id: 'it-kreezby',
+          username: normalized,
+          name: alias.userName,
+          accountType: alias.accountType,
+          temporaryPassword: DEMO_PASSWORD
+        };
+      }
       if (!account) return Promise.resolve({ ok: false, status: 404, error: 'Account is not saved in this browser.' });
       if (account.active === false) return Promise.resolve({ ok: false, status: 403, error: 'This account is deactivated.' });
 
@@ -567,6 +576,7 @@
     if (accountType === 'Staff') {
       return staffDashboardFromIdentity(identity);
     }
+    if (accountType === 'IT Support') return 'it_kreezby/index.html';
     if (accountType === 'Retailer') return 'retailer/retailer-portal.html';
     if (accountType === 'Customer') return 'customer/customer.html';
     return 'customer/customer_guest.html';
