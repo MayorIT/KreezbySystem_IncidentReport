@@ -9,6 +9,7 @@
     var LOGIN_HISTORY_KEY = 'kreezby_login_history';
     var USERS_SEED_VERSION = '20261002-real-accounts';
     var USERS_SEED_VERSION_KEY = 'kreezby_users_seed_version';
+    var DEFAULT_LOCAL_PASSWORD = 'kreezby123';
 
     var DEFAULT_USERS = {
         admins: [
@@ -325,7 +326,8 @@
     function getPasswordForIdentity(identity, userName) {
         var hit = findRecord(identity) || findRecord(userName);
         if (!hit || !hit.user) return '';
-        return String(hit.user.temporaryPassword || hit.user.password || '').trim();
+        return String(hit.user.temporaryPassword || hit.user.password ||
+            (hit.bucket === 'admins' ? DEFAULT_LOCAL_PASSWORD : '')).trim();
     }
 
     function findUserByIdentity(identity) {

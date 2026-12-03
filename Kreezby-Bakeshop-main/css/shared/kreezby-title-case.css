@@ -1,0 +1,4 @@
+body,
+body * {
+    text-transform: capitalize !important;
+}

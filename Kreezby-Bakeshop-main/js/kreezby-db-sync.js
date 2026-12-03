@@ -1454,7 +1454,7 @@
   if (document.getElementById("kreezby-session-lock-script")) return;
   var script = document.createElement("script");
   script.id = "kreezby-session-lock-script";
-  script.src = "../js/kreezby-session-lock.js?v=20261117";
+  script.src = "../js/kreezby-session-lock.js?v=20261203localauthfix";
   (document.head || document.documentElement).appendChild(script);
 })();
 

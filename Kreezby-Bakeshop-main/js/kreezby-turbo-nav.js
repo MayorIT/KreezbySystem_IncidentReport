@@ -643,7 +643,7 @@
             loadPerms();
             return;
         }
-        loadScript(root + 'js/maintenance-settings.js?v=20261018accounts', 'kreezby-maintenance-settings-script', loadPerms);
+        loadScript(root + 'js/maintenance-settings.js?v=20261203localauthfix', 'kreezby-maintenance-settings-script', loadPerms);
     }
 
     /* The dashboard page hard-codes body.staff-dashboard-page; its CSS forces the

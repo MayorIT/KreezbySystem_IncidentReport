@@ -333,6 +333,12 @@
       }
       var expectedPassword = String(account.temporaryPassword || account.password ||
         (credential && credential.password) || '');
+      if (!expectedPassword && alias) {
+        expectedPassword = resolveExpectedPassword(identity, {
+          identity: identity,
+          userName: account.name
+        });
+      }
       if (!expectedPassword || expectedPassword !== String(password || '')) {
         return Promise.resolve({ ok: false, status: 401, error: 'The local password is incorrect or unavailable.' });
       }

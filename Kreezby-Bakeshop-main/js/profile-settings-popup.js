@@ -151,7 +151,7 @@
             loadScript(base + 'portal-profile.js?v=20261022pill', done);
         }
         if (window.KreezbyMaintenanceSettings) step2();
-        else loadScript(base + 'maintenance-settings.js?v=20261018accounts', step2);
+        else loadScript(base + 'maintenance-settings.js?v=20261203localauthfix', step2);
     }
 
     function build() {

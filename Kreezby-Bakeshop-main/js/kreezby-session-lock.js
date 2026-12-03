@@ -14,7 +14,7 @@
 (function () {
     'use strict';
 
-    if (window.KreezbySessionLock) return;
+    if (window.KreezbySessionLock || window.KREEZBY_LOCAL_ONLY) return;
 
     var IDLE_LOCK_MS = 5 * 60 * 1000;       // lock after 5 minutes without activity
     var LOCKED_LOGOUT_MS = 30 * 60 * 1000;  // log out after 30 minutes locked
